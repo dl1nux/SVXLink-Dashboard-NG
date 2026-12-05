@@ -5,6 +5,7 @@ After=network.target
 Type=simple
 User=svxlink-dashboard
 Group=svxlink-dashboard
+SupplementaryGroups=svxlink-pty
 WorkingDirectory=/opt/svxlink-dashboard
 EnvironmentFile=/etc/svxlink-dashboard/auth.env
 Environment=SVXLINK_DASH_CONFIG=/etc/svxlink-dashboard/config.yaml
@@ -14,7 +15,6 @@ ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/etc/svxlink
 ReadOnlyPaths=/var/log/svxlink
-ReadWritePaths=/dev/shm
 ReadWritePaths=/var/lib/svxlink-dashboard
 [Install]
 WantedBy=multi-user.target
