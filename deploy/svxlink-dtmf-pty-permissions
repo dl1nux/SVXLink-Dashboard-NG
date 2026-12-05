@@ -1,0 +1,30 @@
+#!/bin/bash
+# Wartet auf den von SVXLink erzeugten PTY-Link und gibt das PTY
+# ausschließlich für Mitglieder der Gruppe svxlink-pty frei.
+
+LINK="/run/svxlink-dtmf/simplex_dtmf_ctrl"
+TARGET=""
+
+for i in {1..30}; do
+    if [ -L "$LINK" ]; then
+        TARGET=$(readlink "$LINK")
+        if [[ "$TARGET" =~ ^/dev/pts/[0-9]+$ ]] && [ -c "$TARGET" ]; then
+            break
+        fi
+    fi
+    TARGET=""
+    sleep 0.5
+done
+
+if [ -z "$TARGET" ] || [ ! -c "$TARGET" ]; then
+    logger -t svxlink-dtmf-pty "PTY nach 15 Sekunden nicht verfügbar: $LINK"
+    exit 0
+fi
+
+chgrp svxlink-pty "$TARGET" || exit 1
+chmod 660 "$TARGET" || exit 1
+
+# Den Symlink absichtlich NICHT auf svxlink-dashboard um-eigentümern.
+# Er bleibt Eigentum von svxlink, damit SVXLink ihn beim Neustart ersetzen kann.
+logger -t svxlink-dtmf-pty "DTMF-PTY eingerichtet: $LINK -> $TARGET"
+exit 0
