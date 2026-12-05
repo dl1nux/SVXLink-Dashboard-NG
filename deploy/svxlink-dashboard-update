@@ -1,0 +1,59 @@
+#!/bin/bash
+# Root-owned, fixed-purpose updater. Git and pip run as the repository owner.
+set -Eeuo pipefail
+ROOT=/opt/svxlink-dashboard
+STATE=/var/lib/svxlink-dashboard/update-status.json
+BRANCH=main
+BEFORE=""
+AFTER=""
+write_state() {
+ python3 - "$STATE" "$1" "$2" "${3:-}" "${4:-}" <<'PY'
+import json, os, sys, tempfile
+from datetime import datetime, timezone
+path, state, message, old, new = sys.argv[1:]
+data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).isoformat(timespec="seconds")}
+if old:data["previous_commit"]=old
+if new:data["current_commit"]=new
+fd,tmp=tempfile.mkstemp(prefix=".update-",dir=os.path.dirname(path))
+try:
+ with os.fdopen(fd,"w",encoding="utf-8") as f:
+  json.dump(data,f,ensure_ascii=False);f.write("\\n");f.flush();os.fsync(f.fileno())
+ os.replace(tmp,path)
+except Exception:
+ try:os.unlink(tmp)
+ except OSError:pass
+ raise
+PY
+}
+fail(){ write_state error "$1" "$BEFORE" "$AFTER"; exit 1; }
+exec 9>/run/lock/svxlink-dashboard-update.lock
+flock -n 9 || exit 0
+write_state checking "Prüfe Repository und GitHub-Änderungen."
+[[ -d "$ROOT/.git" ]] || fail "Git-Repository unter $ROOT nicht gefunden."
+OWNER="$(stat -c '%U' "$ROOT")"
+[[ "$OWNER" != root && "$OWNER" != svxlink-dashboard ]] || fail "Repository muss einem normalen Installationsbenutzer gehören."
+GIT=(runuser -u "$OWNER" -- git -C "$ROOT")
+PIP="$ROOT/venv/bin/pip"
+[[ -x "$PIP" ]] || fail "Python-Umgebung fehlt."
+[[ "$("${GIT[@]}" branch --show-current)" == "$BRANCH" ]] || fail "Aktueller Branch ist nicht main."
+REMOTE="$("${GIT[@]}" remote get-url origin)"
+[[ "$REMOTE" == "https://github.com/dl1nux/SVXLink-Dashboard-NG.git" || "$REMOTE" == "https://github.com/dl1nux/SVXLink-Dashboard-NG" ]] || fail "Unerwartete Git-Remote-Adresse."
+[[ -z "$("${GIT[@]}" status --porcelain --untracked-files=normal)" ]] || fail "Lokale oder nicht versionierte Änderungen gefunden. Nichts wurde überschrieben."
+BEFORE="$("${GIT[@]}" rev-parse HEAD)"
+"${GIT[@]}" fetch --prune origin "$BRANCH" || fail "GitHub nicht erreichbar oder git fetch fehlgeschlagen."
+"${GIT[@]}" merge-base --is-ancestor HEAD "origin/$BRANCH" || fail "Kein Fast-Forward möglich; lokaler Branch weicht ab."
+TARGET="$("${GIT[@]}" rev-parse "origin/$BRANCH")"
+if [[ "$BEFORE" == "$TARGET" ]]; then write_state success "Dashboard ist bereits aktuell." "$BEFORE" "$BEFORE";exit 0;fi
+OLD_REQ="$("${GIT[@]}" rev-parse "$BEFORE:requirements.txt" 2>/dev/null || true)"
+NEW_REQ="$("${GIT[@]}" rev-parse "$TARGET:requirements.txt" 2>/dev/null || true)"
+write_state updating "Neue Version wird heruntergeladen." "$BEFORE" "$TARGET"
+"${GIT[@]}" merge --ff-only "origin/$BRANCH" || fail "Fast-Forward-Update konnte nicht angewendet werden."
+AFTER="$("${GIT[@]}" rev-parse HEAD)"
+if [[ "$OLD_REQ" != "$NEW_REQ" ]]; then
+ write_state updating "Python-Abhängigkeiten werden aktualisiert." "$BEFORE" "$AFTER"
+ runuser -u "$OWNER" -- "$PIP" install -r "$ROOT/requirements.txt" || fail "Python-Abhängigkeiten konnten nicht aktualisiert werden."
+fi
+write_state restarting "Update installiert; Dashboard-Dienst wird neu gestartet." "$BEFORE" "$AFTER"
+sleep 2
+/bin/systemctl restart svxlink-dashboard || fail "Dashboard-Dienst konnte nicht neu gestartet werden."
+write_state success "Dashboard erfolgreich aktualisiert." "$BEFORE" "$AFTER"
