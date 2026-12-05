@@ -21,7 +21,7 @@ refresh:
   heard_seconds: 3
   system_info_seconds: 15
   event_limit: 80
-  heard_limit: 40
+  heard_limit: 5000
 system_actions:
   restart_svxlink: true
   reboot: true
