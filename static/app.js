@@ -29,7 +29,49 @@ function setTalkgroupValue(id,value){
   if(index<parts.length-1)el.appendChild(document.createElement("wbr"));
  });
 }
-function draw(d){
+
+const HEARD_MODE_KEY="svxlink-heard-view";
+function getHeardMode(){
+ try{return localStorage.getItem(HEARD_MODE_KEY)==="all"?"all":"unique"}catch{return "unique"}
+}
+function setHeardMode(mode){
+ try{localStorage.setItem(HEARD_MODE_KEY,mode)}catch{}
+}
+function renderHeardList(items){
+ const body=$("heard");if(!body)return;
+ const mode=getHeardMode();
+ const toggle=$("heard-view-toggle");
+ if(toggle){
+  toggle.textContent=mode==="unique"?"Alle Einträge":"Nur Rufzeichen";
+  toggle.title=mode==="unique"?"Vollständigen Verlauf anzeigen":"Auf ein Eintrag pro Rufzeichen umschalten";
+  toggle.setAttribute("aria-pressed",mode==="all"?"true":"false");
+ }
+ let visible=items;
+ if(mode==="unique"){
+  const seen=new Set();
+  visible=items.filter(h=>{
+   const raw=String(h.callsign||"").trim();
+   const key=raw.split(/[-#]/,1)[0].toUpperCase();
+   if(!key||seen.has(key))return false;
+   seen.add(key);return true;
+  });
+ }
+ body.innerHTML=visible.map(h=>{
+  const raw=String(h.callsign||"").trim();
+  const base=raw.split(/[-#]/,1)[0].toUpperCase();
+  const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
+  const tg=String(h.tg||"").trim();
+  const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
+  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
+ }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
+}
+const heardToggle=$("heard-view-toggle");
+if(heardToggle)heardToggle.addEventListener("click",()=>{
+ const next=getHeardMode()==="unique"?"all":"unique";
+ setHeardMode(next);
+ renderHeardList(window.__svxStatus?.heard||[]);
+});
+\nfunction draw(d){
  window.__svxStatus=d;
  const c=d.config||{},s=d.system||{},v=d.summary||{};
  if($("callsign"))$("callsign").textContent=c.callsign||"SVXLink";
@@ -42,14 +84,8 @@ function draw(d){
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
  if($("echo-users"))$("echo-users").textContent=(d.echolink?.stations||[]).join(", ")||"Keine User verbunden";
  if($("system"))$("system").innerHTML=esc(s.model||"Raspberry Pi")+"<br>CPU "+esc(s.cpu)+"% · RAM "+esc(s.ram)+"%<br>"+esc(s.os||"Linux")+" · "+esc(s.arch||"");
- if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,100).map(h=>{
-  const raw=String(h.callsign||"").trim();
-  const base=raw.split(/[-#]/,1)[0].toUpperCase();
-  const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
-  const tg=String(h.tg||"").trim();
-  const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
-  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
- }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
+ renderHeardList(d.heard||[]);
+
  if($("updated"))$("updated").textContent="Aktualisiert "+new Date().toLocaleTimeString();
  renderQuickButtons(d.dtmf?.quick_buttons||[]);
  showDiagnostics(d.diagnostics);
