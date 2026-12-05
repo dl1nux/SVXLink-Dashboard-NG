@@ -443,7 +443,7 @@
 @media(min-width:1001px){
  .heard-panel{
   flex:1 1 auto;
-  min-height:580px;
+  min-height:600px;
   display:flex;
   flex-direction:column;
  }
