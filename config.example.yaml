@@ -8,10 +8,6 @@ dtmf:
     prefix: "91"
     start: "*"
     suffix: "#"
-  quick_buttons:
-    - {label: "EchoLink", code: "2#", color: "#16803c", text_color: "#ffffff"}
-    - {label: "Zurück", code: "##", color: "#555555", text_color: "#ffffff"}
-    - {label: "TG262 DL", code: "*91262#", color: "#2563eb", text_color: "#ffffff"}
 talkgroups:
   state_dir: /var/lib/svxlink-dashboard
   official_file: /var/lib/svxlink-dashboard/talkgroups_official.json
