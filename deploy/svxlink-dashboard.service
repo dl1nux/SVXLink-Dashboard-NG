@@ -1,0 +1,20 @@
+[Unit]
+Description=SVXLink Dashboard NG
+After=network.target
+[Service]
+Type=simple
+User=svxlink-dashboard
+Group=svxlink-dashboard
+WorkingDirectory=/opt/svxlink-dashboard
+EnvironmentFile=/etc/svxlink-dashboard/auth.env
+Environment=SVXLINK_DASH_CONFIG=/etc/svxlink-dashboard/config.yaml
+ExecStart=/opt/svxlink-dashboard/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8765
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/svxlink
+ReadOnlyPaths=/var/log/svxlink
+ReadWritePaths=/dev/shm
+[Install]
+WantedBy=multi-user.target
