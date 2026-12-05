@@ -45,8 +45,19 @@ if [[ -d "$APP/.git" ]]; then
  [[ -z "$(runuser -u "$USER" -- git -C "$APP" status --porcelain)" ]] || fail "Lokale Git-Änderungen gefunden. Bitte sichern; nichts überschrieben."
 else
  [[ -z "$(find "$APP" -mindepth 1 -maxdepth 1 -print -quit)" ]] || fail "$APP ist belegt, aber kein passendes Git-Repository."
- log "Klone Repository nach $APP."
- runuser -u "$USER" -- git clone --branch main "$REPO" "$APP"
+ SOURCE_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+ if [[ -d "$SOURCE_DIR/.git" ]]; then
+  SOURCE_REMOTE="$(runuser -u "$USER" -- git -C "$SOURCE_DIR" remote get-url origin 2>/dev/null || true)"
+  SOURCE_BRANCH="$(runuser -u "$USER" -- git -C "$SOURCE_DIR" branch --show-current 2>/dev/null || true)"
+  [[ "$SOURCE_REMOTE" == "$REPO" || "$SOURCE_REMOTE" == "https://github.com/dl1nux/SVXLink-Dashboard-NG" ]] || fail "Das Quellverzeichnis hat eine andere Git-Remote-Adresse."
+  [[ "$SOURCE_BRANCH" == main ]] || fail "Das Quellverzeichnis muss auf Branch main stehen."
+  [[ -z "$(runuser -u "$USER" -- git -C "$SOURCE_DIR" status --porcelain)" ]] || fail "Das Quellverzeichnis enthält lokale Änderungen."
+  log "Übernehme das bereits geklonte Repository lokal nach $APP."
+  runuser -u "$USER" -- git clone --local --branch main "$SOURCE_DIR" "$APP"
+ else
+  log "Klone Repository nach $APP."
+  runuser -u "$USER" -- git clone --branch main "$REPO" "$APP"
+ fi
 fi
 [[ -f "$APP/app.py" && -f "$APP/requirements.txt" ]] || fail "Repository unvollständig."
 if [[ ! -x "$APP/venv/bin/python" ]]; then runuser -u "$USER" -- python3 -m venv "$APP/venv"; fi
