@@ -449,7 +449,7 @@ def delete_custom_talkgroup(tg: str, _: str = Depends(require_admin)):
 
 
 @app.post("/api/dtmf")
-def dtmf(body: dict[str, str], _: str = Depends(require_admin)):
+def dtmf(body: dict[str, str]):
     code = body.get("code", "")
     if not re.fullmatch(r"[0-9A-D*#]{1,48}", code, re.I):
         raise HTTPException(400, "Ungültige DTMF-Sequenz")
