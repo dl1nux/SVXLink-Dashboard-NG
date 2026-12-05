@@ -429,7 +429,7 @@ def parse(line):
         })
     else:
         cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
-        if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN", "ECHOLINK")):
+        if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
             heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
                               "tg_name": tgs().get(current_tg, "")})
 
