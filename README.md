@@ -99,7 +99,7 @@ sudo a2ensite svxlink-dashboard
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
-Dashboard: `http://<raspberry-pi-ip>/`. Unterseiten: `/tg.php` (Talkgroups), `/dtmf.php` (DTMF) und `/admin.php` (Administration). Die Endungen sind nur URL-Pfade; das Dashboard bleibt vollständig Python-basiert. HTTPS wird dringend empfohlen, insbesondere bei Zugriff außerhalb eines vertrauenswürdigen LAN.
+Dashboard: `http://<raspberry-pi-ip>/`. Unterseiten: `/talkgroups` (Talkgroups), `/dtmf` (DTMF) und `/admin` (Administration). Die URLs sind bewusst endungsfrei und werden direkt vom Python-Backend bedient. Die Endungen sind nur URL-Pfade; das Dashboard bleibt vollständig Python-basiert. HTTPS wird dringend empfohlen, insbesondere bei Zugriff außerhalb eines vertrauenswürdigen LAN.
 
 ## Dashboard aktualisieren
 
