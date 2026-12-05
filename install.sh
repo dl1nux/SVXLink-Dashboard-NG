@@ -32,7 +32,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y git python3 python3-venv python3-pip apache2 sudo
 getent group "$PTY" >/dev/null || groupadd --system "$PTY"
-id "$SVC" >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin "$SVC"
+getent group "$SVC" >/dev/null || groupadd --system "$SVC"
+id "$SVC" >/dev/null 2>&1 || useradd --system --gid "$SVC" --home "$APP" --shell /usr/sbin/nologin "$SVC"
 usermod -aG "$PTY" "$SVC"
 install -d -o "$USER" -g "$SVC" -m 2750 "$APP"
 install -d -o root -g "$SVC" -m 0750 "$ETC"
@@ -43,6 +44,7 @@ if [[ -d "$APP/.git" ]]; then
  [[ "$(stat -c %U "$APP")" == "$USER" ]] || fail "$APP muss $USER gehören."
  REMOTE="$(runuser -u "$USER" -- git -C "$APP" remote get-url origin)"
  [[ "$REMOTE" == "$REPO" || "$REMOTE" == "https://github.com/dl1nux/SVXLink-Dashboard-NG" ]] || fail "Falsche Git-Remote: $REMOTE"
+ [[ "$(runuser -u "$USER" -- git -C "$APP" branch --show-current)" == main ]] || fail "Das Repository muss auf Branch main stehen."
  [[ -z "$(runuser -u "$USER" -- git -C "$APP" status --porcelain)" ]] || fail "Lokale Git-Änderungen gefunden. Bitte sichern; nichts überschrieben."
 else
  [[ -z "$(find "$APP" -mindepth 1 -maxdepth 1 -print -quit)" ]] || fail "$APP ist belegt, aber kein passendes Git-Repository."
