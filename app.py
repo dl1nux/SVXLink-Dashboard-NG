@@ -554,11 +554,19 @@ def start_dashboard_update(_: str = Depends(require_admin)):
     current = read_json(UPDATE_STATUS, {})
     if isinstance(current, dict) and current.get("state") in ("checking", "updating", "restarting"):
         raise HTTPException(409, "Ein Dashboard-Update läuft bereits.")
+    write_json_atomic(UPDATE_STATUS, {
+        "state": "checking", "message": "Update wurde gestartet.",
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
     try:
-        subprocess.Popen(["sudo", "-n", str(UPDATE_SCRIPT)], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True, close_fds=True)
+        subprocess.Popen(
+            ["sudo", "-n", "/usr/bin/systemd-run", "--unit=svxlink-dashboard-update",
+             "--collect", str(UPDATE_SCRIPT)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True, close_fds=True,
+        )
     except OSError as exc:
+        write_json_atomic(UPDATE_STATUS, {"state": "error", "message": str(exc)})
         raise HTTPException(503, f"Update konnte nicht gestartet werden: {exc}") from exc
     return {"ok": True, "state": "checking", "message": "Update wurde gestartet."}
 
