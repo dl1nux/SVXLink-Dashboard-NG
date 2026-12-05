@@ -279,17 +279,17 @@ def index():
     return FileResponse(ROOT / "static/index.html")
 
 
-@app.get("/tg.php")
+@app.get("/talkgroups")
 def talkgroup_page():
     return FileResponse(ROOT / "static" / "tg.html")
 
 
-@app.get("/dtmf.php")
+@app.get("/dtmf")
 def dtmf_page():
     return FileResponse(ROOT / "static" / "dtmf.html")
 
 
-@app.get("/admin.php")
+@app.get("/admin")
 def admin_page():
     return FileResponse(ROOT / "static" / "admin.html")
 
