@@ -456,3 +456,13 @@
   overflow-x:auto;
  }
 }
+
+/* Heard history view selector */
+.heard-heading{align-items:center}
+.heard-heading-title{display:flex;align-items:center;gap:10px;min-width:0}
+.heard-heading-title h1{margin:0 0 6px}
+.heard-view-toggle{font-size:10px;line-height:1.2;padding:4px 8px;margin:0 0 6px;white-space:nowrap}
+@media(max-width:600px){
+ .heard-heading-title{gap:6px;flex-wrap:wrap}
+ .heard-view-toggle{padding:4px 6px;font-size:10px}
+}
