@@ -3,7 +3,7 @@ svxlink:
   log_file: /var/log/svxlink
   service_name: svxlink
 dtmf:
-  control_pty: auto  # liest DTMF_CTRL_PTY aus svxlink.conf; empfohlener Pfad: /run/svxlink-dtmf/simplex_dtmf_ctrl
+  control_pty: auto  # liest DTMF_CTRL_PTY aus svxlink.conf; empfohlener Pfad: /run/svxlink-dtmf/dtmf_ctrl
   talkgroup:
     prefix: "91"
     start: "*"
