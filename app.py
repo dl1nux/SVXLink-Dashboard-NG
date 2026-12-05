@@ -173,8 +173,13 @@ def quick_buttons() -> list[dict[str, str]]:
     # Einmalige Migration vorhandener Einstellungen; danach ist ausschließlich JSON maßgeblich.
     legacy = config().get("dtmf", {}).get("quick_buttons")
     buttons = normalise_quick_buttons(legacy) if isinstance(legacy, list) else []
+    # Bestehende persönliche Buttons erhalten und fehlende Standardbeispiele ergänzen.
     if not buttons:
         buttons = DEFAULT_QUICK_BUTTONS.copy()
+    else:
+        existing = {(item["label"].casefold(), item["code"]) for item in buttons}
+        buttons.extend(item.copy() for item in DEFAULT_QUICK_BUTTONS
+                       if (item["label"].casefold(), item["code"]) not in existing)
     try:
         write_json_atomic(QUICK_BUTTONS_PATH, buttons)
     except OSError:
