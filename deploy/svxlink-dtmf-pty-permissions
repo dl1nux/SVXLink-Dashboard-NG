@@ -2,7 +2,7 @@
 # Wartet auf den von SVXLink erzeugten PTY-Link und gibt das PTY
 # ausschließlich für Mitglieder der Gruppe svxlink-pty frei.
 
-LINK="/run/svxlink-dtmf/simplex_dtmf_ctrl"
+LINK="/run/svxlink-dtmf/dtmf_ctrl"
 TARGET=""
 
 for i in {1..30}; do
