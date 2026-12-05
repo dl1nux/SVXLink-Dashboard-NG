@@ -30,8 +30,8 @@ sudo bash install.sh --check
 
 Nach erfolgreicher Installation das Dashboard im Browser öffnen:
 
-- http://<ServerName>/
-- http://<IP-Adresse-des-Raspberry-Pi>/
+- http://SERVERNAME/
+- http://RASPBERRY-PI-IP/
 - Administration: /admin
 
 ### DTMF einmalig aktivieren
