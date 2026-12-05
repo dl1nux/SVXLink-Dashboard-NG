@@ -71,7 +71,8 @@ if(heardToggle)heardToggle.addEventListener("click",()=>{
  setHeardMode(next);
  renderHeardList(window.__svxStatus?.heard||[]);
 });
-\nfunction draw(d){
+
+function draw(d){
  window.__svxStatus=d;
  const c=d.config||{},s=d.system||{},v=d.summary||{};
  if($("callsign"))$("callsign").textContent=c.callsign||"SVXLink";
