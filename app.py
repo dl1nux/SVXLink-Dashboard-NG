@@ -440,10 +440,15 @@ def parse(line):
             "tg_name": tgs().get(tg, ""),
         })
     else:
-        cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
-        if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
-            heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
-                              "tg_name": tgs().get(current_tg, "")})
+        # EchoLink-Verbindungs- und QSO-Statuszeilen sind keine Heard-Meldungen.
+        # Rufzeichen nur im Meldungstext nach dem Zeitstempel suchen, damit
+        # beispielsweise die Jahreszahl 2026 nie als Rufzeichen erkannt wird.
+        if "ECHOLINK" not in up:
+            message = line[syslog_stamp.end():] if syslog_stamp else line
+            cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", message.upper())
+            if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
+                heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
+                                  "tg_name": tgs().get(current_tg, "")})
 
     # EchoLink-Verbindungen gezielt aus den tatsächlichen SVXLink-Logformaten lesen.
     # Die allgemeine Rufzeichen-Suche würde Zeitstempel wie "2026" fehlinterpretieren.
