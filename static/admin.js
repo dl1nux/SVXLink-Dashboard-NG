@@ -70,7 +70,7 @@ document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
  b.disabled=true;
  try{
   const d=await req("/api/admin/"+b.dataset.action,{method:"POST",body:"{}"});
-  alert(d.message||"Befehl wurde erfolgreich übergeben.");
+  // Successful system actions intentionally stay silent; errors remain visible.
  }catch(e){alert("Systemaktion fehlgeschlagen:\\n"+e.message)}
  finally{b.disabled=false}
 });
