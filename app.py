@@ -365,7 +365,7 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 
 
 def parse(line):
-    global current_tg
+    global current_tg, active_echo_station
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
