@@ -1,1 +1,20 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SVXLink Dashboard NG</title><link rel="stylesheet" href="/static/style.css"></head><body><header><div><h1>SVXLink <span>Dashboard NG</span></h1><p id="callsign">Station wird geladen …</p></div><b id="service">SVXLink</b></header><main><section class="grid"><article><h2>Konfiguration</h2><div id="config"></div></article><article><h2>EchoLink</h2><div id="echo"></div></article><article><h2>System</h2><div id="system"></div></article></section><section><h2>Talkgroups</h2><input id="search" placeholder="Talkgroup suchen"><div id="tgs" class="tgs"></div></section><section class="grid"><article><h2>Heard-Liste</h2><div class="scroll"><table><thead><tr><th>Datum / Uhrzeit</th><th>Rufzeichen</th><th>TG</th><th>Name der Talkgroup</th></tr></thead><tbody id="heard"></tbody></table></div></article><article><h2>Live-Ereignisse</h2><div id="events"></div></article></section><section><h2>DTMF-Steuerung</h2><input id="manual" placeholder="DTMF-Code"><button id="send">Senden</button><div id="quick"></div></section><section><h2>Administration</h2><button data-action="restart-svxlink">SVXLink neu starten</button> <button data-action="reboot">Pi neu starten</button> <button data-action="shutdown" class="danger">Herunterfahren</button></section></main><footer>SVXLink Dashboard NG · Preview</footer><script src="/static/app.js"></script></body></html>
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SVXLink Dashboard NG</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><div><h1>SVXLink <span>Dashboard NG</span></h1><p id="callsign">Station wird geladen …</p></div><b id="service">SVXLink</b></header>
+<main>
+<section class="grid"><article><h2>Konfiguration</h2><div id="config"></div></article><article><h2>EchoLink</h2><div id="echo"></div></article><article><h2>System</h2><div id="system"></div></article></section>
+<section><h2>Talkgroups</h2><input id="search" placeholder="Talkgroup suchen"><div id="tgmeta" class="muted"></div><div id="tgs" class="tgs"></div></section>
+<section class="grid"><article><h2>Heard-Liste</h2><div class="scroll"><table><thead><tr><th>Datum / Uhrzeit</th><th>Rufzeichen</th><th>TG</th><th>Name der Talkgroup</th></tr></thead><tbody id="heard"></tbody></table></div></article><article><h2>Live-Ereignisse</h2><div id="events"></div></article></section>
+<section><h2>DTMF-Steuerung</h2><input id="manual" placeholder="DTMF-Code"><button id="send">Senden</button><div id="quick"></div></section>
+<section><h2>Administration</h2>
+<div class="admin-actions"><button data-action="restart-svxlink">SVXLink neu starten</button><button data-action="reboot">Pi neu starten</button><button data-action="shutdown" class="danger">Herunterfahren</button></div>
+<div class="admin-tg">
+<h3>Offizielle Talkgroups aktualisieren</h3><p class="muted">Lädt die aktuelle Liste von dashboard.fm-funknetz.de. Eigene Einträge bleiben dabei erhalten.</p>
+<button id="import-tgs">Offizielle Liste jetzt einlesen</button><span id="import-status" class="muted" aria-live="polite"></span>
+<h3>Eigene Talkgroup pflegen</h3><form id="custom-form"><input id="custom-id" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" placeholder="TG-ID" required><input id="custom-name" maxlength="120" placeholder="Name der Talkgroup" required><button type="submit">Speichern</button></form>
+<div id="custom-list"></div>
+</div></section>
+</main><footer>SVXLink Dashboard NG · Preview</footer><script src="/static/app.js"></script>
+</body></html>
