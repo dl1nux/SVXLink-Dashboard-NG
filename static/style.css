@@ -466,3 +466,6 @@
  .heard-heading-title{gap:6px;flex-wrap:wrap}
  .heard-view-toggle{padding:4px 6px;font-size:10px}
 }
+
+/* Dashboard update controls */
+.update-box{margin-bottom:0}.update-box .toolbar{margin-bottom:0}#dashboard-update-status{overflow-wrap:anywhere;line-height:1.4}
