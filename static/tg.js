@@ -7,7 +7,8 @@ async function load(){
 function render(){
  const q=$("search").value.toLowerCase(),t=statusData.talkgroups||{};
  const entries=Object.entries(t).sort((a,b)=>Number(a[0])-Number(b[0])).filter(([id,n])=>(id+" "+n).toLowerCase().includes(q));
- $("tgs").innerHTML=entries.map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+'</span><button data-tg="'+esc(id)+'">Aufrufen</button></div>').join("")||'<div class="data-row">Keine Treffer</div>';
+ const custom=new Set((statusData.custom_talkgroups||[]).map(String));
+ $("tgs").innerHTML=entries.map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+(custom.has(String(id))?' <span class="own-tg-badge">Eigene TG</span>':'')+'</span><button data-tg="'+esc(id)+'">Aufrufen</button></div>').join("")||'<div class="data-row">Keine Treffer</div>';
  const m=statusData.talkgroup_sources||{};
  $("tgmeta").textContent=entries.length+" angezeigt · "+(m.official_count||0)+" offiziell · "+(m.custom_count||0)+" eigene";
 }
