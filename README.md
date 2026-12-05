@@ -26,15 +26,15 @@ sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
 
-Projektdateien nach `/opt/svxlink-dashboard` kopieren (beispielsweise per `git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard`). Falls das Verzeichnis bereits durch `install -d` angelegt wurde, zuerst klonen mit:
+Die folgenden Git- und Python-Befehle als Benutzer `pi` ausführen (oder `pi` durch deinen normalen Linux-Benutzernamen ersetzen). Das Zielverzeichnis ist bereits leer angelegt. Repository klonen:
 ```bash
 git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard
 ```
-Danach:
+Danach im Projektverzeichnis bleiben (`cd /opt/svxlink-dashboard`):
 ```bash
 python3 -m venv /opt/svxlink-dashboard/venv
 /opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
-sudo cp config.example.yaml /etc/svxlink-dashboard/config.yaml
+sudo cp /opt/svxlink-dashboard/config.example.yaml /etc/svxlink-dashboard/config.yaml
 sudo chown root:svxlink-dashboard /etc/svxlink-dashboard/config.yaml
 sudo chmod 640 /etc/svxlink-dashboard/config.yaml
 ```
@@ -75,10 +75,10 @@ Die Datei `deploy/sudoers-svxlink-dashboard` ist ein eng begrenztes Beispiel fü
 
 systemd-Unit und Apache-vHost installieren:
 ```bash
-sudo cp deploy/svxlink-dashboard.service /etc/systemd/system/
+sudo cp /opt/svxlink-dashboard/deploy/svxlink-dashboard.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now svxlink-dashboard
-sudo cp deploy/apache-svxlink-dashboard.conf /etc/apache2/sites-available/svxlink-dashboard.conf
+sudo cp /opt/svxlink-dashboard/deploy/apache-svxlink-dashboard.conf /etc/apache2/sites-available/svxlink-dashboard.conf
 sudo nano /etc/apache2/sites-available/svxlink-dashboard.conf
 ```
 In der Datei muss ein passender ServerName stehen (z. B. `hotspot` oder der lokale DNS-Name). Der Inhalt soll so aussehen:
@@ -103,7 +103,7 @@ Dashboard: `http://<raspberry-pi-ip>/`. Unterseiten: `/tg.php` (Talkgroups), `/d
 
 ## Dashboard aktualisieren
 
-Das Repository wird vom Linux-Benutzer `pi` gepflegt; der Dienst läuft weiterhin getrennt als `svxlink-dashboard`. Damit Updates per Git ohne `sudo` möglich sind, müssen die Projektdateien dem Benutzer `pi` und der Gruppe `svxlink-dashboard` gehören. Die Gruppe erhält Leserechte, aber keine Schreibrechte.
+Das Repository wird vom Linux-Benutzer `pi` gepflegt (wenn dein Benutzer anders heißt, `pi` in den Befehlen durch deinen tatsächlichen Benutzernamen ersetzen); der Dienst läuft weiterhin getrennt als `svxlink-dashboard`. Damit Updates per Git ohne `sudo` möglich sind, müssen die Projektdateien dem Benutzer `pi` und der Gruppe `svxlink-dashboard` gehören. Die Gruppe erhält Leserechte, aber keine Schreibrechte.
 
 Bei einer bestehenden Installation einmalig ausführen:
 
@@ -135,8 +135,8 @@ Vor dem ersten Start die Berechtigungen auf die tatsächlich verwendeten SVXLink
 
 Die sudoers-Datei für Systemaktionen nur installieren, wenn diese Aktionen gewünscht sind:
 ```bash
-sudo visudo -cf deploy/sudoers-svxlink-dashboard
-sudo install -o root -g root -m 0440 deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
+sudo visudo -cf /opt/svxlink-dashboard/deploy/sudoers-svxlink-dashboard
+sudo install -o root -g root -m 0440 /opt/svxlink-dashboard/deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
 sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
 ```
 Prüfe, ob die in der Datei verwendeten Programmpfade (`/bin/systemctl`, `/sbin/reboot`, `/sbin/shutdown`) auf deinem Raspberry Pi existieren. Bei abweichenden Pfaden Datei anpassen und erneut mit `visudo` prüfen.
