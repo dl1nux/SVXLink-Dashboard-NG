@@ -271,3 +271,6 @@
 #admin-custom{grid-area:custom}
 #admin-pty{grid-area:pty}
 @media(max-width:760px){.admin-grid{grid-template-areas:"official" "custom" "actions" "pty"}}
+
+/* Overview quick buttons: immediately below the heard panel, never pinned to page bottom. */
+@media(min-width:1001px){.content>.dtmf-footer{margin-top:0}}
