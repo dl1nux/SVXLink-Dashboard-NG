@@ -325,3 +325,8 @@
  .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:55px}
  .site-footer{padding:8px 5px}
 }
+
+/* Keep the legal footer directly beneath the quick-action bar. */
+.site-footer{margin-top:0;flex:0 0 auto}
+.qrz-link{color:#315d83;text-decoration:none;border-bottom:1px dotted #7892aa;font-weight:normal}
+.qrz-link:hover{color:#064fa5;text-decoration:underline;border-bottom-style:solid}
