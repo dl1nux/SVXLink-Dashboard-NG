@@ -26,6 +26,7 @@ fi
 USER="${SUDO_USER:-}"
 [[ -n "$USER" && "$USER" != root && "$USER" != "$SVC" ]] || fail "Bitte aus einem normalen Benutzerkonto mit sudo starten."
 id "$USER" >/dev/null 2>&1 || fail "Benutzer $USER nicht gefunden."
+id svxlink >/dev/null 2>&1 || fail "Der SVXLink-Systembenutzer svxlink fehlt. Bitte zuerst SVXLink installieren."
 log "Installiere benötigte Pakete."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
@@ -75,6 +76,8 @@ backup_install(){
  if [[ ! -e "$dst" ]] || ! cmp -s "$src" "$dst"; then install -D -o root -g root -m "$mode" "$src" "$dst"; fi
 }
 if [[ ! -e "$ETC/config.yaml" ]]; then install -o root -g "$SVC" -m 0640 "$APP/config.example.yaml" "$ETC/config.yaml"; else log "config.yaml bleibt erhalten."; fi
+chown root:"$SVC" "$ETC/config.yaml"
+chmod 0640 "$ETC/config.yaml"
 if [[ ! -e "$ETC/auth.env" ]]; then
  [[ -t 0 ]] || fail "Admin-Passwort muss interaktiv eingegeben werden."
  read -r -p "Admin-Benutzer [admin]: " ADMIN_USER
@@ -91,9 +94,16 @@ if [[ ! -e "$ETC/auth.env" ]]; then
  printf 'DASHBOARD_ADMIN_USER=%s\nDASHBOARD_ADMIN_PASSWORD=%s\n' "$ADMIN_USER" "$PASS" > "$ETC/auth.env"
  chown root:"$SVC" "$ETC/auth.env"; chmod 0640 "$ETC/auth.env"; unset PASS PASS2
 else log "auth.env bleibt erhalten."; fi
+chown root:"$SVC" "$ETC/auth.env"
+chmod 0640 "$ETC/auth.env"
 
-SERVER=hotspot
-if [[ -t 0 ]]; then read -r -p "Apache-ServerName [hotspot]: " answer; SERVER="${answer:-hotspot}"; fi
+SERVER_DEFAULT=hotspot
+if [[ -f /etc/apache2/sites-available/svxlink-dashboard.conf ]]; then
+ SERVER_DEFAULT="$(awk '/^[[:space:]]*ServerName[[:space:]]+/ {print $2; exit}' /etc/apache2/sites-available/svxlink-dashboard.conf)"
+ SERVER_DEFAULT="${SERVER_DEFAULT:-hotspot}"
+fi
+SERVER="$SERVER_DEFAULT"
+if [[ -t 0 ]]; then read -r -p "Apache-ServerName [$SERVER_DEFAULT]: " answer; SERVER="${answer:-$SERVER_DEFAULT}"; fi
 [[ "$SERVER" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "Ungültiger ServerName."
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 sed "s/^ ServerName hotspot$/ ServerName $SERVER/" "$APP/deploy/apache-svxlink-dashboard.conf" > "$TMP/apache.conf"
