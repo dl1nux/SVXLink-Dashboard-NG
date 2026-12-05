@@ -1,6 +1,6 @@
 # SVXLink Dashboard NG
 
-PHP-freies Dashboard für SVXLink auf Raspberry Pi OS (erster Preview-Stand).
+PHP-freies Dashboard für SVXLink auf Raspberry Pi OS mit Python/FastAPI-Backend und statischer HTML/CSS/JavaScript-Oberfläche.
 
 ## Enthalten
 - Read-only-Auswertung von `svxlink.conf`
@@ -9,7 +9,7 @@ PHP-freies Dashboard für SVXLink auf Raspberry Pi OS (erster Preview-Stand).
 - Eigene Talkgroups separat gespeichert; sie bleiben bei offiziellen Updates erhalten und überschreiben bei gleicher ID den offiziellen Namen
 - Talkgroup-Auswahl erzeugt `*{Prefix}{TG}#`; Prefix in YAML konfigurierbar
 - Manuelle DTMF-Eingabe, Schnellwahltasten, CPU/RAM/Pi-Modell/OS/Architektur
-- Basic-authentifizierter Adminbereich für feste Systemaktionen
+- Adminbereich mit Anmeldung, Talkgroup-Verwaltung, Systemaktionen und kontrolliertem Dashboard-Update aus GitHub
 
 > **Preview:** SVXLink-Logmeldungen variieren zwischen Versionen/Modulen. Heard- und EchoLink-Erkennung sind generische Startregeln und müssen mit einem echten Logfile validiert werden. Der DTMF-PTY-Pfad und die Rechte sind installationsabhängig.
 
@@ -21,14 +21,14 @@ sudo apt update
 sudo apt install -y git python3 python3-venv python3-pip apache2
 sudo a2enmod proxy proxy_http headers
 getent group svxlink-pty >/dev/null || sudo groupadd --system svxlink-pty
-sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
+id -u svxlink-dashboard >/dev/null 2>&1 || sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
 sudo usermod -aG svxlink-pty svxlink-dashboard
-sudo install -d -o pi -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
+DASH_USER="$(id -un)"\nsudo install -d -o "$DASH_USER" -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
 sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
 
-Die folgenden Git- und Python-Befehle als Benutzer `pi` ausführen (oder `pi` durch deinen normalen Linux-Benutzernamen ersetzen). Das Zielverzeichnis ist bereits leer angelegt. Repository klonen:
+Die folgenden Git- und Python-Befehle als normaler Linux-Benutzer ausführen (nicht als `root` und nicht mit `sudo`). Das Zielverzeichnis ist bereits leer angelegt. Repository klonen:
 ```bash
 git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard
 ```
@@ -36,7 +36,7 @@ Danach im Projektverzeichnis bleiben (`cd /opt/svxlink-dashboard`):
 ```bash
 python3 -m venv /opt/svxlink-dashboard/venv
 /opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
-sudo cp /opt/svxlink-dashboard/config.example.yaml /etc/svxlink-dashboard/config.yaml
+sudo install -o root -g svxlink-dashboard -m 0640 /opt/svxlink-dashboard/config.example.yaml /etc/svxlink-dashboard/config.yaml
 sudo chown root:svxlink-dashboard /etc/svxlink-dashboard/config.yaml
 sudo chmod 640 /etc/svxlink-dashboard/config.yaml
 ```
@@ -73,7 +73,7 @@ sudo systemctl restart apache2
 
 Der **Backend-Dienst** `svxlink-dashboard` benötigt Leserechte auf die konfigurierte SVXLink-Konfiguration und das Logfile sowie Schreibrechte auf die DTMF-Control-PTY. Für die empfohlene PTY-Einrichtung wird dafür die gemeinsame Gruppe `svxlink-pty` verwendet. Der Benutzer `svxlink-dashboard` wird Mitglied dieser Gruppe; Apache (`www-data`) erhält ausdrücklich keinen Zugriff auf die PTY. Die vollständige Einrichtung einschließlich systemd-Hooks folgt im Abschnitt „DTMF-Control-PTY einrichten“.
 
-Die Datei `deploy/sudoers-svxlink-dashboard` ist ein eng begrenztes Beispiel für die drei Systemaktionen. Vor Verwendung Service-Namen und Programmpfade prüfen, bei Bedarf anpassen, nach `/etc/sudoers.d/` installieren und mit `visudo -cf` validieren. Die Datei erlaubt absichtlich nur festgelegte Befehle; keine pauschalen Shell-Rechte vergeben.
+Die Datei `deploy/sudoers-svxlink-dashboard` erlaubt ausschließlich drei feste Systemaktionen sowie den Start des root-eigenen Dashboard-Update-Skripts über `systemd-run`. Die verwendeten Programmpfade müssen auf dem Raspberry Pi vorhanden sein. Die Datei wird im Abschnitt „Installation vollständig abschließen“ geprüft und installiert. Keine pauschalen Shell-Rechte vergeben.
 
 ### DTMF-Control-PTY einrichten (empfohlene Installation)
 
@@ -181,52 +181,17 @@ Dashboard: `http://<raspberry-pi-ip>/`. Unterseiten: `/talkgroups` (Talkgroups),
 
 ## Dashboard aktualisieren
 
-Das Repository wird vom Linux-Benutzer `pi` gepflegt (wenn dein Benutzer anders heißt, `pi` in den Befehlen durch deinen tatsächlichen Benutzernamen ersetzen); der Dienst läuft weiterhin getrennt als `svxlink-dashboard`. Damit Updates per Git ohne `sudo` möglich sind, müssen die Projektdateien dem Benutzer `pi` und der Gruppe `svxlink-dashboard` gehören. Die Gruppe erhält Leserechte, aber keine Schreibrechte.
+Es gibt zwei Wege. Der empfohlene Weg für normale Programmupdates ist der Button **„Dashboard aktualisieren“** im Adminbereich. Ein manuelles Git-Update ist weiterhin möglich, zum Beispiel zur Fehlerdiagnose.
 
-Bei einer bestehenden Installation einmalig ausführen:
+### Einmalige Einrichtung des Admin-Update-Buttons
 
-```bash
-sudo chown -R pi:svxlink-dashboard /opt/svxlink-dashboard
-sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard
-sudo find /opt/svxlink-dashboard -type d -exec chmod g+s {} +
-git config --global --add safe.directory /opt/svxlink-dashboard
-```
+Voraussetzungen:
+- Das Repository liegt unter `/opt/svxlink-dashboard`, der aktive Branch heißt `main`.
+- Das Repository gehört einem normalen Linux-Installationsbenutzer (z. B. `pi`), nicht `root` und nicht `svxlink-dashboard`.
+- Die virtuelle Umgebung liegt unter `/opt/svxlink-dashboard/venv`.
+- Der Dienst läuft als `svxlink-dashboard`; das Verzeichnis `/var/lib/svxlink-dashboard` ist für diesen Benutzer beschreibbar.
 
-Danach Updates als Benutzer `pi` und **ohne `sudo`** einspielen:
-
-```bash
-cd /opt/svxlink-dashboard
-git pull
-sudo systemctl restart svxlink-dashboard
-```
-
-Wenn ein Update Dateien unter `deploy/` für das DTMF-PTY oder die systemd-Unit ändert, müssen diese Dateien zusätzlich in ihre Systempfade installiert werden; `git pull` kopiert sie nicht automatisch. Für das hier dokumentierte PTY-Setup lauten die Installationsbefehle:
-
-```bash
-sudo install -o root -g root -m 0644 deploy/svxlink-dashboard.service /etc/systemd/system/svxlink-dashboard.service
-sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-tmpfiles.conf /etc/tmpfiles.d/svxlink-dtmf.conf
-sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-cleanup /usr/local/sbin/svxlink-dtmf-pty-cleanup
-sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-permissions /usr/local/sbin/svxlink-dtmf-pty-permissions
-sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-pty.conf /etc/systemd/system/svxlink.service.d/dtmf-pty.conf
-sudo systemctl daemon-reload
-sudo systemd-tmpfiles --create /etc/tmpfiles.d/svxlink-dtmf.conf
-sudo systemctl restart svxlink
-sudo systemctl restart svxlink-dashboard
-```
-
-Falls Git meldet, dass `.git/FETCH_HEAD` nicht geschrieben werden kann, stimmen die Eigentümer-/Schreibrechte des Repositorys noch nicht. Den oben gezeigten `chown`- und `chmod`-Block erneut ausführen. Nicht `sudo git pull` verwenden: `root` hat eine separate Git-Konfiguration und benötigt eine eigene `safe.directory`-Freigabe.
-
-Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfernt Ausführungsrechte von `venv/bin/uvicorn` und anderen Programmen und führt zum systemd-Fehler `203/EXEC`. Verwende zur Reparatur ausschließlich `sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard`; dieser Modus erhält vorhandene Ausführungsrechte. Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
-- Konfiguration und Zugangsdaten: `/etc/svxlink-dashboard/`
-- Talkgroup-Daten: `/var/lib/svxlink-dashboard/`
-
-Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout ersetzen. Nach Updates mit geänderten Abhängigkeiten (z. B. `requirements.txt`) zusätzlich die dokumentierten Installationsschritte für Python-Pakete ausführen.
-
-### Dashboard-Update per Admin-Oberfläche
-
-Der Update-Button in der Administration verwendet ein fest installiertes, root-eigenes Skript. Git wird ausschließlich im fest vorgegebenen Dashboard-Repository als dessen Eigentümer ausgeführt. Das Skript akzeptiert nur den Branch `main`, prüft die Git-Remote-Adresse und bricht bei lokalen oder nicht versionierten Änderungen sowie bei Branch-Abweichungen ab. Es überschreibt keine lokalen Änderungen. Wenn sich `requirements.txt` ändert, aktualisiert es die Pakete in der vorhandenen virtuellen Umgebung und startet anschließend den Dashboard-Dienst neu.
-
-Einmalig nach dem Klonen bzw. bei einer bestehenden Installation ausführen:
+Einmalig installieren bzw. aktualisieren:
 
 ```bash
 cd /opt/svxlink-dashboard
@@ -234,24 +199,87 @@ sudo install -o root -g root -m 0755 deploy/svxlink-dashboard-update /usr/local/
 sudo visudo -cf deploy/sudoers-svxlink-dashboard
 sudo install -o root -g root -m 0440 deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
 sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
+sudo systemctl restart svxlink-dashboard
 ```
 
-Die sudoers-Datei erlaubt dem Backend-Benutzer nur den Aufruf dieses fest installierten Update-Skripts zusätzlich zu den bereits dokumentierten Systemaktionen. Das Skript ist root-eigen und nicht durch den Webdienst beschreibbar. Es verändert keine Dateien unter `/etc/svxlink-dashboard/` oder `/var/lib/svxlink-dashboard/`; Konfiguration, Zugangsdaten und Talkgroup-Daten bleiben erhalten.
+Die sudoers-Regel erlaubt dem Backend-Benutzer nur den fest vorgegebenen Aufruf von `/usr/bin/systemd-run` mit der dedizierten Unit und dem root-eigenen Skript. Das Skript muss root gehören und darf für `svxlink-dashboard` nicht beschreibbar sein. Es führt Git und gegebenenfalls pip als Eigentümer des Repositorys aus.
 
-Danach erscheint im Adminbereich **„Dashboard aktualisieren“**. Der Status wird dort angezeigt. Bei lokalen Änderungen, einem unerwarteten Git-Branch oder einer abweichenden Remote-Adresse wird das Update sicherheitshalber abgebrochen. Bei Fehlern helfen `sudo journalctl -u svxlink-dashboard -n 100 --no-pager` und `sudo journalctl -t svxlink-dashboard-update -n 50 --no-pager`.
+Beim Klick prüft das Skript die Remote-Adresse, den Branch `main`, den lokalen Git-Status und ob ein Fast-Forward möglich ist. Bei lokalen/geänderten oder nicht versionierten Dateien, einem anderen Branch, einer anderen Remote-Adresse oder einer abweichenden Historie bricht es ab, statt Dateien zu überschreiben. Bei geänderten Python-Abhängigkeiten wird `venv/bin/pip install -r requirements.txt` ausgeführt. Danach startet es den Dienst neu. Status und Fehlermeldungen werden im Adminbereich angezeigt.
+
+**Wichtig – Grenzen des automatischen Updates:** Es aktualisiert die Programmdateien im Git-Arbeitsverzeichnis und bei Bedarf Python-Abhängigkeiten. Es installiert nicht automatisch geänderte Dateien aus `deploy/` in die Systempfade und ändert weder Apache-Konfiguration noch `/etc/svxlink-dashboard/config.yaml`, `auth.env`, SVXLink-Konfiguration oder Laufzeitdaten. Wenn ein Release Änderungen an systemd-Units, Apache, sudoers oder den DTMF-PTY-Hilfsdateien enthält, müssen die entsprechenden Installationsschritte aus diesem README manuell ausgeführt werden. Prüfe bei solchen Updates die Release-/Commit-Hinweise.
+
+### Manuelles Programmupdate
+
+Vor dem Update lokale Änderungen prüfen:
+
+```bash
+cd /opt/svxlink-dashboard
+git status
+```
+
+Wenn das Arbeitsverzeichnis sauber ist, als Eigentümer des Repositorys aktualisieren:
+
+```bash
+git pull --ff-only origin main
+/opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
+sudo systemctl restart svxlink-dashboard
+```
+
+Die Paketinstallation kann auch dann ausgeführt werden, wenn sich `requirements.txt` nicht geändert hat. Bei Updates mit Änderungen unter `deploy/` zusätzlich die betroffenen Systemdateien wie im Installationsabschnitt beschrieben neu installieren und bei systemd-Änderungen `sudo systemctl daemon-reload` ausführen.
+
+### Rechte bei bestehenden Installationen
+
+Wenn Git meldet, dass im Repository nicht geschrieben werden kann, zuerst den tatsächlichen Eigentümer ermitteln:
+
+```bash
+stat -c '%U:%G %a %n' /opt/svxlink-dashboard
+```
+
+Das Repository muss einem normalen Installationsbenutzer gehören. Ersetze `<BENUTZER>` durch diesen Benutzer:
+
+```bash
+sudo chown -R <BENUTZER>:svxlink-dashboard /opt/svxlink-dashboard
+sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard
+sudo find /opt/svxlink-dashboard -type d -exec chmod g+s {} +
+```
+
+Git-Befehle anschließend als dieser Benutzer ausführen, niemals mit `sudo git`. Der Modus `u+rwX,g+rX,o-rwx` erhält vorhandene Ausführungsrechte; keinen pauschalen `chmod 640` auf das Projektverzeichnis anwenden, da dadurch ausführbare Programme wie `venv/bin/uvicorn` nicht mehr startbar wären.
+
+Die Laufzeitdaten und Zugangsdaten liegen außerhalb des Git-Verzeichnisses und dürfen bei Updates nicht gelöscht oder durch einen Checkout ersetzt werden:
+- Konfiguration und Zugangsdaten: `/etc/svxlink-dashboard/`
+- Talkgroup- und Update-Statusdateien: `/var/lib/svxlink-dashboard/`
 
 ### Installation vollständig abschließen
-Vor dem ersten Start die Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile prüfen. Für die DTMF-Control-PTY die oben beschriebene Einrichtung verwenden; sie setzt die erforderlichen Gruppenrechte bei jedem SVXLink-Start neu. Nicht pauschal Apache oder `www-data` Zugriff geben.
 
-Die Admin-Anmeldung wird nach erfolgreicher Prüfung als signiertes, **HttpOnly**-Cookie für 12 Stunden gespeichert. Das Passwort selbst wird nicht im Browser-Speicher abgelegt. Das Cookie gilt für denselben Hostnamen/dieselbe IP-Adresse, unter der das Dashboard geöffnet wurde. Bei HTTP ist das Cookie nicht transportverschlüsselt; deshalb nur im vertrauenswürdigen LAN verwenden oder HTTPS einrichten.
+Vor dem ersten Start sicherstellen, dass der Benutzer `svxlink-dashboard` die konfigurierte SVXLink-Konfiguration und das Logfile lesen kann. Der Dienst läuft mit `User=svxlink-dashboard`, `Group=svxlink-dashboard` und `SupplementaryGroups=svxlink-pty`; Apache bleibt `www-data`. Die konkreten Leserechte auf `/etc/svxlink/svxlink.conf` und `/var/log/svxlink` hängen von der jeweiligen SVXLink-Installation ab und müssen auf dem Zielsystem passend eingerichtet werden. Nicht pauschal Apache oder `www-data` Zugriff geben.
 
-Die sudoers-Datei für Systemaktionen nur installieren, wenn diese Aktionen gewünscht sind:
+Die sudoers-Datei für Systemaktionen und den Admin-Update-Button installieren:
+
 ```bash
 sudo visudo -cf /opt/svxlink-dashboard/deploy/sudoers-svxlink-dashboard
 sudo install -o root -g root -m 0440 /opt/svxlink-dashboard/deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
 sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
 ```
-Prüfe, ob die in der Datei verwendeten Programmpfade (`/bin/systemctl`, `/sbin/reboot`, `/sbin/shutdown`) auf deinem Raspberry Pi existieren. Bei abweichenden Pfaden Datei anpassen und erneut mit `visudo` prüfen.
+
+Prüfe, ob die in der Datei verwendeten Programmpfade (`/bin/systemctl`, `/sbin/reboot`, `/sbin/shutdown`, `/usr/bin/systemd-run`) auf deinem Raspberry Pi existieren. Bei abweichenden Pfaden Datei und Backend-Aufruf konsistent anpassen und erneut mit `visudo` prüfen. Der konfigurierte `svxlink.service_name` muss zur erlaubten systemctl-Regel passen; bei einem anderen Service-Namen die sudoers-Regel entsprechend ändern.
+
+Das root-eigene Update-Skript installieren:
+
+```bash
+sudo install -o root -g root -m 0755 /opt/svxlink-dashboard/deploy/svxlink-dashboard-update /usr/local/sbin/svxlink-dashboard-update
+sudo chown root:root /usr/local/sbin/svxlink-dashboard-update
+sudo chmod 0755 /usr/local/sbin/svxlink-dashboard-update
+```
+
+Anschließend Dienste aktivieren bzw. neu starten:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now svxlink-dashboard
+sudo systemctl restart apache2
+```
+
+Die Admin-Anmeldung wird nach erfolgreicher Prüfung als signiertes, **HttpOnly**-Cookie für 12 Stunden gespeichert. Das Passwort selbst wird nicht im Browser-Speicher abgelegt. Das Cookie gilt für denselben Hostnamen/dieselbe IP-Adresse, unter der das Dashboard geöffnet wurde. Bei HTTP ist das Cookie nicht transportverschlüsselt; deshalb nur im vertrauenswürdigen LAN verwenden oder HTTPS einrichten.
 
 ## Konfiguration
 Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yaml`. `config.example.yaml` enthält die Standardwerte:
@@ -260,13 +288,13 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 - `svxlink.service_name`: systemd-Service
 - `dtmf.control_pty`: SVXLink-Control-PTY; `auto` liest `DTMF_CTRL_PTY` aus den unter `GLOBAL/LOGICS` konfigurierten Logics, ein absoluter Pfad überschreibt die automatische Ermittlung
 - `dtmf.talkgroup.prefix`: DTMF-Prefix (z. B. `91`)
-- `dtmf.quick_buttons`: frei belegbare DTMF-Schnellaktionen am unteren Rand aller Seiten (Beschriftung, DTMF-Code und optionale Button-/Textfarbe)
+- `dtmf.quick_buttons`: frei belegbare DTMF-Schnellaktionen am unteren Rand der Übersichtsseite (Beschriftung, DTMF-Code und optionale Button-/Textfarbe)
 - `talkgroups.official_file`: lokal gespeicherte offizielle Talkgroup-Liste
 - `talkgroups.custom_file`: separat gespeicherte eigene Talkgroups
 - `talkgroups.metadata_file`: Zeitpunkt und Ergebnis des letzten erfolgreichen Imports
 
 ### DTMF-Schnellaktionen konfigurieren
-Die DTMF-Schnellaktionen werden am unteren Rand **aller Dashboard-Seiten** angezeigt. Es gibt keinen separaten Schnellwahltasten-Kasten mehr. Sie werden in `/etc/svxlink-dashboard/config.yaml` unter `dtmf.quick_buttons` festgelegt. Jede Taste hat eine Beschriftung (`label`) und einen DTMF-Code (`code`). Optional lassen sich Hintergrundfarbe (`color`) und Textfarbe (`text_color`) als Hex-Farben im Format `#RRGGBB` festlegen. Beispiel:
+Die DTMF-Schnellaktionen werden am unteren Rand der **Übersichtsseite** angezeigt. Auf den Unterseiten gibt es das DTMF-Eingabefeld in der Seitenleiste; die DTMF-Tastatur befindet sich zusätzlich auf `/dtmf`. Sie werden in `/etc/svxlink-dashboard/config.yaml` unter `dtmf.quick_buttons` festgelegt. Jede Taste hat eine Beschriftung (`label`) und einen DTMF-Code (`code`). Optional lassen sich Hintergrundfarbe (`color`) und Textfarbe (`text_color`) als Hex-Farben im Format `#RRGGBB` festlegen. Beispiel:
 ```yaml
 dtmf:
   talkgroup:
@@ -296,7 +324,7 @@ Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups we
 Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer aller Seiten. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt. Bei Problemen zusätzlich `sudo journalctl -u svxlink -n 50 --no-pager` und `sudo journalctl -t svxlink-dtmf-pty -n 20 --no-pager` prüfen.
 
 ## Sicherheit / bekannte Grenzen
-- Nur administrative Aktionen (SVXLink-Neustart, Raspberry-Pi-Neustart/Shutdown sowie Talkgroup-Import und Verwaltung eigener Talkgroups) benötigen HTTP Basic Auth. DTMF-Senden ist bewusst ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann daher DTMF-Sequenzen an SVXLink senden. Das kann je nach SVXLink-Konfiguration auch Steuerfunktionen auslösen. Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben; HTTPS wird bei Zugriff über nicht vertrauenswürdige Netze dringend empfohlen.
+- Administrative Aktionen (SVXLink-Neustart, Raspberry-Pi-Neustart/Shutdown, Talkgroup-Import und Verwaltung eigener Talkgroups sowie Dashboard-Update) benötigen eine Admin-Anmeldung. Nach erfolgreicher Anmeldung wird ein signiertes HttpOnly-Cookie für 12 Stunden verwendet; das Passwort wird nicht im Browser-Speicher abgelegt. DTMF-Senden ist bewusst ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann daher DTMF-Sequenzen an SVXLink senden. Das kann je nach SVXLink-Konfiguration auch Steuerfunktionen auslösen. Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben; HTTPS wird bei Zugriff über nicht vertrauenswürdige Netze dringend empfohlen.
 - Keine frei übermittelten Shell-Kommandos; Systemaktionen sind fest whitelisted.
 - Die SVXLink-Konfiguration wird nicht verändert.
 - Logrotation wird anhand Inode/Dateigröße erkannt; bei komplexen Logsetups Logpfad anpassen.
