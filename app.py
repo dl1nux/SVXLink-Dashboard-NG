@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 CONFIG = Path(os.getenv("SVXLINK_DASH_CONFIG", "/etc/svxlink-dashboard/config.yaml"))
 OFFICIAL_URL = "https://dashboard.fm-funknetz.de/tgdb.php"
 DEFAULT_TGS = ROOT / "data" / "talkgroups.json"
-auth = HTTPBasic()
+auth = HTTPBasic(auto_error=False)
 app = FastAPI(title="SVXLink Dashboard NG", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 events = deque(maxlen=200)
@@ -42,14 +42,15 @@ def config() -> dict[str, Any]:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
-def require_admin(c: HTTPBasicCredentials = Depends(auth)):
+def require_admin(c: HTTPBasicCredentials | None = Depends(auth)):
     u = os.getenv("DASHBOARD_ADMIN_USER", "")
     p = os.getenv("DASHBOARD_ADMIN_PASSWORD", "")
-    if not u or not p or not (
+    if c is None or not u or not p or not (
         secrets.compare_digest(c.username, u) and secrets.compare_digest(c.password, p)
     ):
-        raise HTTPException(401, "Anmeldung erforderlich",
-                            headers={"WWW-Authenticate": "Basic"})
+        # Do not send WWW-Authenticate: let the dashboard show its own
+        # username/password form instead of the browser's ambiguous native dialog.
+        raise HTTPException(401, "Benutzername oder Passwort falsch")
     return c.username
 
 
