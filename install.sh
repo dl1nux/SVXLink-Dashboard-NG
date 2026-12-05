@@ -124,8 +124,9 @@ backup_install "$APP/deploy/svxlink-dtmf-pty.conf" /etc/systemd/system/svxlink.s
 backup_install "$APP/deploy/svxlink-dtmf-pty-cleanup" /usr/local/sbin/svxlink-dtmf-pty-cleanup 0755
 backup_install "$APP/deploy/svxlink-dtmf-pty-permissions" /usr/local/sbin/svxlink-dtmf-pty-permissions 0755
 backup_install "$APP/deploy/svxlink-dashboard-update" /usr/local/sbin/svxlink-dashboard-update 0755
-visudo -cf "$APP/deploy/sudoers-svxlink-dashboard" >/dev/null || fail "sudoers-Vorlage fehlerhaft."
-backup_install "$APP/deploy/sudoers-svxlink-dashboard" /etc/sudoers.d/svxlink-dashboard 0440
+install -o root -g root -m 0440 "$APP/deploy/sudoers-svxlink-dashboard" "$TMP/sudoers"
+visudo -cf "$TMP/sudoers" >/dev/null || fail "sudoers-Vorlage fehlerhaft."
+backup_install "$TMP/sudoers" /etc/sudoers.d/svxlink-dashboard 0440
 visudo -cf /etc/sudoers.d/svxlink-dashboard >/dev/null || fail "Installierte sudoers-Datei fehlerhaft."
 a2enmod proxy proxy_http headers >/dev/null
 a2ensite svxlink-dashboard >/dev/null
