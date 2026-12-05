@@ -359,6 +359,8 @@ def status():
         diagnostics.append({"level": "error", "source": "DTMF-PTY", "message": pty_error})
     elif pty_path and not pty_path.exists():
         diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad existiert aktuell nicht: {pty_path}"})
+    elif pty_path and not os.access(pty_path, os.W_OK):
+        diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"Keine Schreibberechtigung auf DTMF-PTY: {pty_path}"})
     return {
         "config": conf,
         "diagnostics": diagnostics,
