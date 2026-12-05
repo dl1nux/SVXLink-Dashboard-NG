@@ -31,6 +31,7 @@ function draw(d){
  if($("system"))$("system").innerHTML=esc(s.model||"Raspberry Pi")+"<br>CPU "+esc(s.cpu)+"% · RAM "+esc(s.ram)+"%<br>"+esc(s.os||"Linux")+" · "+esc(s.arch||"");
  if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,18).map(h=>'<tr><td>'+esc(h.time)+'</td><td>'+esc(h.callsign)+'</td><td>'+esc(h.tg)+'</td><td>'+esc(h.tg_name)+'</td></tr>').join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
  if($("updated"))$("updated").textContent="Aktualisiert "+new Date().toLocaleTimeString();
+ renderQuickButtons(d.dtmf?.quick_buttons||[]);
  showDiagnostics(d.diagnostics);
 }
 const sidebarDtmfForm=$("sidebar-dtmf-form");
@@ -43,3 +44,25 @@ if(sidebarDtmfForm)sidebarDtmfForm.addEventListener("submit",async e=>{
 });
 async function refresh(){try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("Status-API antwortet mit HTTP "+r.status);draw(await r.json())}catch(e){if($("callsign"))$("callsign").textContent="Backend nicht erreichbar";showDiagnostics([{level:"error",source:"Dashboard",message:e.message}])}}
 refresh();setInterval(refresh,3000);
+
+function renderQuickButtons(buttons){
+ const host=$("global-quick-buttons");if(!host)return;
+ host.innerHTML=(buttons||[]).map((b,i)=>{
+  const bg=/^#[0-9a-f]{6}$/i.test(String(b.color||""))?String(b.color):"";
+  const fg=/^#[0-9a-f]{6}$/i.test(String(b.text_color||""))?String(b.text_color):"";
+  const style=(bg?'--quick-button-color:'+bg+';':'')+(fg?'--quick-button-text:'+fg+';':'');
+  return '<button type="button" class="quick-button" data-quick="'+i+'" data-code="'+esc(b.code||"")+'"'+(style?' style="'+style+'"':'')+'>'+esc(b.label||b.code||"Taste")+'</button>';
+ }).join("");
+ host.hidden=!(buttons||[]).length;
+}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("#global-quick-buttons [data-quick]");if(!b)return;
+ const msg=$("quick-button-message");
+ try{
+  b.disabled=true;
+  if(msg){msg.textContent="Sende "+b.dataset.code+" …";msg.className="notice";}
+  await dashboardSendDtmf(b.dataset.code);
+  if(msg){msg.textContent="DTMF-Sequenz "+b.dataset.code+" wurde übergeben.";msg.className="notice success";}
+ }catch(err){if(msg){msg.textContent=err.message;msg.className="notice error";}}
+ finally{b.disabled=false;}
+});
