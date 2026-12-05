@@ -380,3 +380,23 @@
  .content>.dtmf-footer{margin-top:0}
  .content>.site-footer{margin-top:0}
 }
+
+/* Desktop overview: the heard table occupies the entire flexible panel height. */
+@media(min-width:1001px){
+ .content{height:auto;min-height:0;align-self:stretch}
+ .heard-panel{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:520px;
+ }
+ .heard-panel .table-wrap{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:auto;
+ }
+ .content>.dtmf-footer{margin-top:0}
+ .content>.site-footer{margin-top:0}
+}
