@@ -20,7 +20,9 @@ Zusätzliche Raspberry-Pi-OS-Pakete:
 sudo apt update
 sudo apt install -y git python3 python3-venv python3-pip apache2
 sudo a2enmod proxy proxy_http headers
+getent group svxlink-pty >/dev/null || sudo groupadd --system svxlink-pty
 sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
+sudo usermod -aG svxlink-pty svxlink-dashboard
 sudo install -d -o pi -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
 sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
@@ -69,9 +71,85 @@ sudo apache2ctl configtest
 sudo systemctl restart apache2
 ```
 
-Der **Backend-Dienst** `svxlink-dashboard` benötigt Leserechte auf die konfigurierte SVXLink-Konfiguration und das Logfile sowie Schreibrechte auf die DTMF-PTY. Gib diese Rechte ausschließlich diesem Backend-Benutzer, beispielsweise über eine passende, installationsabhängige Gruppenmitgliedschaft oder gezielte ACLs. Prüfe die tatsächlichen Eigentümer und Rechte mit `namei -l /etc/svxlink/svxlink.conf` beziehungsweise für deinen konfigurierten Log- und PTY-Pfad. Apache selbst benötigt diese Rechte nicht.
+Der **Backend-Dienst** `svxlink-dashboard` benötigt Leserechte auf die konfigurierte SVXLink-Konfiguration und das Logfile sowie Schreibrechte auf die DTMF-Control-PTY. Für die empfohlene PTY-Einrichtung wird dafür die gemeinsame Gruppe `svxlink-pty` verwendet. Der Benutzer `svxlink-dashboard` wird Mitglied dieser Gruppe; Apache (`www-data`) erhält ausdrücklich keinen Zugriff auf die PTY. Die vollständige Einrichtung einschließlich systemd-Hooks folgt im Abschnitt „DTMF-Control-PTY einrichten“.
 
 Die Datei `deploy/sudoers-svxlink-dashboard` ist ein eng begrenztes Beispiel für die drei Systemaktionen. Vor Verwendung Service-Namen und Programmpfade prüfen, bei Bedarf anpassen, nach `/etc/sudoers.d/` installieren und mit `visudo -cf` validieren. Die Datei erlaubt absichtlich nur festgelegte Befehle; keine pauschalen Shell-Rechte vergeben.
+
+### DTMF-Control-PTY einrichten (empfohlene Installation)
+
+SVXLink erzeugt für `DTMF_CTRL_PTY` ein Pseudo-Terminal (PTY) und legt am konfigurierten Pfad einen symbolischen Link auf das zugehörige Gerät unter `/dev/pts/` an. Das Dashboard öffnet diesen Pfad zum Schreiben der DTMF-Zeichen. Dafür müssen sowohl das PTY-Gerät als auch der Verzeichnisweg erreichbar sein.
+
+Wir verwenden dafür ein eigenes Verzeichnis unter `/run`:
+
+```text
+/run/svxlink-dtmf/simplex_dtmf_ctrl
+```
+
+**Warum nicht `/dev/shm`?** `/dev/shm` ist üblicherweise ein gemeinsam beschreibbares Sticky-Verzeichnis (Modus `1777`). Bei aktiviertem `fs.protected_symlinks=1` darf ein anderer Benutzer einem dort liegenden Symlink unter bestimmten Bedingungen nicht folgen. Außerdem muss SVXLink seinen eigenen Symlink beim Neustart ersetzen können. Wird der Symlink auf `svxlink-dashboard` um-eigentümert, kann SVXLink als Ersteller (`svxlink`) ihn wegen des Sticky-Bits nicht mehr löschen. Genau das führte zu „Failed to create PTY slave symlink“. Deshalb bleibt der Symlink Eigentum von `svxlink`; nur das Zielgerät wird für die Gruppe `svxlink-pty` freigegeben. Der Symlink-Schutz des Kernels bleibt eingeschaltet.
+
+1. **Gruppe und Mitgliedschaft anlegen** (falls noch nicht durch die Paket-/Benutzeranlage erledigt):
+   ```bash
+   getent group svxlink-pty >/dev/null || sudo groupadd --system svxlink-pty
+   sudo usermod -aG svxlink-pty svxlink-dashboard
+   ```
+   Die Gruppenmitgliedschaft wird beim nächsten Start des Dashboard-Dienstes übernommen. Die systemd-Unit im Repository enthält zusätzlich `SupplementaryGroups=svxlink-pty`, damit die benötigte Gruppe explizit festgelegt ist.
+
+2. **PTY-Pfad in der aktiven SVXLink-Logic konfigurieren.** In `/etc/svxlink/svxlink.conf` im aktiven Logic-Abschnitt (in diesem Beispiel `[SimplexLogic]`) muss stehen:
+   ```ini
+   DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
+   ```
+   Nicht nur einen auskommentierten Beispielwert ändern. Bei mehreren aktiven Logics den Pfad in der Logic eintragen, die vom Dashboard gesteuert werden soll. Mit `dtmf.control_pty: auto` liest das Dashboard diesen Wert automatisch aus der SVXLink-Konfiguration.
+
+3. **Das flüchtige Verzeichnis bei jedem Boot erzeugen.** `/run` ist ein temporäres Dateisystem und wird beim Neustart neu aufgebaut. Die tmpfiles-Regel legt das Verzeichnis mit Eigentümer `svxlink`, Gruppe `svxlink-pty` und Modus `0770` an:
+   ```bash
+   sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-tmpfiles.conf /etc/tmpfiles.d/svxlink-dtmf.conf
+   sudo systemd-tmpfiles --create /etc/tmpfiles.d/svxlink-dtmf.conf
+   ```
+   Der Benutzer `svxlink` kann darin seinen PTY-Link anlegen und entfernen. Mitglieder der Gruppe `svxlink-pty` können den Pfad erreichen.
+
+4. **Die beiden Hilfsskripte installieren.**
+   ```bash
+   sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-cleanup /usr/local/sbin/svxlink-dtmf-pty-cleanup
+   sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-permissions /usr/local/sbin/svxlink-dtmf-pty-permissions
+   ```
+   Das Cleanup-Skript entfernt vor dem SVXLink-Start nur einen veralteten Link an genau diesem Pfad und nur dann, wenn dessen Ziel ein PTY unter `/dev/pts/` ist. Das zweite Skript wartet nach dem Start bis zu 15 Sekunden auf das neu angelegte PTY und setzt am **PTY-Gerät** Gruppe `svxlink-pty` und Modus `0660`. Es ändert ausdrücklich nicht den Eigentümer des Symlinks.
+
+5. **systemd-Drop-in installieren.**
+   ```bash
+   sudo install -d -o root -g root -m 0755 /etc/systemd/system/svxlink.service.d
+   sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-pty.conf /etc/systemd/system/svxlink.service.d/dtmf-pty.conf
+   ```
+   Das Drop-in führt das Cleanup vor und die Rechtekorrektur nach dem Start von `svxlink.service` aus. Die originale Unit unter `/usr/lib/systemd/system/` wird nicht verändert.
+
+6. **Alten Pfad bereinigen und Dienste neu starten.** Wenn die bisherige Installation `/dev/shm/simplex_dtmf_ctrl` verwendet hat, SVXLink zuerst stoppen und den alten Link entfernen:
+   ```bash
+   sudo systemctl stop svxlink
+   sudo rm -f /dev/shm/simplex_dtmf_ctrl
+   sudo systemctl daemon-reload
+   sudo systemd-tmpfiles --create /etc/tmpfiles.d/svxlink-dtmf.conf
+   sudo systemctl start svxlink
+   sudo systemctl restart svxlink-dashboard
+   ```
+   `rm -f` hier nur für den zuvor verwendeten, bekannten DTMF-Link ausführen; keine anderen Dateien in `/dev/shm` löschen.
+
+7. **Einrichtung kontrollieren.**
+   ```bash
+   sudo ls -l /run/svxlink-dtmf/simplex_dtmf_ctrl
+   sudo ls -lL /run/svxlink-dtmf/simplex_dtmf_ctrl
+   sudo journalctl -t svxlink-dtmf-pty -n 10 --no-pager
+   sudo -u svxlink-dashboard python3 -c "open('/run/svxlink-dtmf/simplex_dtmf_ctrl','w').close()"
+   ```
+   Der letzte Befehl öffnet das PTY nur zum Schreiben und schließt es sofort; er sendet keine DTMF-Zeichen. Keine Fehlermeldung bedeutet, dass der Benutzer das PTY öffnen kann. Danach die DTMF-Funktion zusätzlich über das Dashboard testen.
+
+**Rechte im Überblick:**
+
+| Objekt | Eigentümer / Gruppe | Modus | Zweck |
+|---|---|---:|---|
+| `/run/svxlink-dtmf` | `svxlink:svxlink-pty` | `0770` | SVXLink verwaltet den Link; Dashboard kann den Pfad erreichen |
+| Symlink `simplex_dtmf_ctrl` | `svxlink` | `0777` (Symlink-Standard) | Bleibt bei SVXLink, damit SVXLink ihn ersetzen kann |
+| PTY-Ziel unter `/dev/pts/` | `svxlink:svxlink-pty` | `0660` | SVXLink und Mitglieder der PTY-Gruppe dürfen lesen/schreiben |
+
+Weder `fs.protected_symlinks` deaktivieren noch Apache/`www-data` zur PTY-Gruppe hinzufügen. `PrivateDevices=yes` darf für den Dashboard-Dienst ebenfalls nicht aktiviert werden, weil der Dienst sonst eine isolierte Geräteansicht erhalten kann.
 
 systemd-Unit und Apache-vHost installieren:
 ```bash
@@ -131,7 +209,7 @@ Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfer
 Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout ersetzen. Nach Updates mit geänderten Abhängigkeiten (z. B. `requirements.txt`) zusätzlich die dokumentierten Installationsschritte für Python-Pakete ausführen.
 
 ### Installation vollständig abschließen
-Vor dem ersten Start die Berechtigungen auf die tatsächlich verwendeten SVXLink-Dateien abstimmen. Der Backend-Benutzer `svxlink-dashboard` benötigt Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile sowie Schreibrechte auf die Control-PTY. Beispielhaft kann eine gemeinsame Gruppe verwendet werden; die konkreten Gruppen- und PTY-Rechte hängen von der SVXLink-Installation ab. Nicht pauschal Apache oder `www-data` Zugriff geben.
+Vor dem ersten Start die Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile prüfen. Für die DTMF-Control-PTY die oben beschriebene Einrichtung verwenden; sie setzt die erforderlichen Gruppenrechte bei jedem SVXLink-Start neu. Nicht pauschal Apache oder `www-data` Zugriff geben.
 
 Die sudoers-Datei für Systemaktionen nur installieren, wenn diese Aktionen gewünscht sind:
 ```bash
@@ -167,7 +245,7 @@ dtmf:
     - {label: "EchoLink", code: "2#"}
     - {label: "Zurück", code: "##"}
 ```
-Für automatische PTY-Ermittlung setze `dtmf.control_pty: auto`. Das Backend sucht dann in den in `[GLOBAL] LOGICS` aufgeführten Logic-Abschnitten nach `DTMF_CTRL_PTY`. Wenn mehrere verschiedene Pfade gefunden werden, wird der erste Pfad der Logic-Liste verwendet und eine Diagnose angezeigt. Für Tests kann stattdessen ein fester Pfad eingetragen werden, zum Beispiel `control_pty: /dev/shm/simplex_dtmf_ctrl`. Bei einer bereits installierten Instanz muss dieser Wert einmalig in `/etc/svxlink-dashboard/config.yaml` geändert werden.
+Für automatische PTY-Ermittlung setze `dtmf.control_pty: auto`. Das Backend sucht dann in den in `[GLOBAL] LOGICS` aufgeführten Logic-Abschnitten nach `DTMF_CTRL_PTY`. Wenn mehrere verschiedene Pfade gefunden werden, wird der erste Pfad der Logic-Liste verwendet und eine Diagnose angezeigt. Für Tests kann stattdessen ein fester Pfad eingetragen werden, zum Beispiel `control_pty: /run/svxlink-dtmf/simplex_dtmf_ctrl`. Bei der empfohlenen Installation bleibt `control_pty: auto` bestehen; maßgeblich ist dann der aktive `DTMF_CTRL_PTY`-Eintrag in `svxlink.conf`.
 
 Auf der DTMF-Unterseite sendet jede Taste (0–9, A–D, `*`, `#`) ihr Zeichen sofort einzeln an das Control-PTY. Ein kleines Eingabefeld zum Senden kompletter DTMF-Sequenzen befindet sich zusätzlich im Footer jeder Seite. DTMF-Tasten, Schnellwahltasten und die DTMF-Eingabe benötigen keine Admin-Anmeldung. Der DTMF-Endpunkt ist deshalb bewusst ohne HTTP Basic Auth erreichbar.
 
@@ -181,7 +259,7 @@ Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups we
 
 ## Diagnosemeldungen
 
-Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer aller Seiten. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt.
+Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer aller Seiten. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt. Bei Problemen zusätzlich `sudo journalctl -u svxlink -n 50 --no-pager` und `sudo journalctl -t svxlink-dtmf-pty -n 20 --no-pager` prüfen.
 
 ## Sicherheit / bekannte Grenzen
 - Nur administrative Aktionen (SVXLink-Neustart, Raspberry-Pi-Neustart/Shutdown sowie Talkgroup-Import und Verwaltung eigener Talkgroups) benötigen HTTP Basic Auth. DTMF-Senden ist bewusst ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann daher DTMF-Sequenzen an SVXLink senden. Das kann je nach SVXLink-Konfiguration auch Steuerfunktionen auslösen. Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben; HTTPS wird bei Zugriff über nicht vertrauenswürdige Netze dringend empfohlen.
