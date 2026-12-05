@@ -41,7 +41,12 @@ function draw(d){
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
  if($("echo-users"))$("echo-users").textContent=(d.echolink?.stations||[]).join(", ")||"Keine User verbunden";
  if($("system"))$("system").innerHTML=esc(s.model||"Raspberry Pi")+"<br>CPU "+esc(s.cpu)+"% · RAM "+esc(s.ram)+"%<br>"+esc(s.os||"Linux")+" · "+esc(s.arch||"");
- if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,18).map(h=>'<tr><td>'+esc(h.time)+'</td><td>'+esc(h.callsign)+'</td><td>'+esc(h.tg)+'</td><td>'+esc(h.tg_name)+'</td></tr>').join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
+ if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,18).map(h=>{
+  const raw=String(h.callsign||"").trim();
+  const base=raw.split(/[\\-#]/,1)[0].toUpperCase();
+  const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
+  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td>'+esc(h.tg)+'</td><td>'+esc(h.tg_name)+'</td></tr>';
+ }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
  if($("updated"))$("updated").textContent="Aktualisiert "+new Date().toLocaleTimeString();
  renderQuickButtons(d.dtmf?.quick_buttons||[]);
  showDiagnostics(d.diagnostics);
