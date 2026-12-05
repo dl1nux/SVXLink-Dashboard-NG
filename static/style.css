@@ -107,3 +107,42 @@
  .quick-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .quick-button{min-width:0;width:100%;min-height:46px}
 }
+
+/* DTMF dialer inspired by the original dashboard */
+.dtmf-dialer{max-width:470px}
+.dtmf-dialer h1{color:#00a9df;text-align:center;font-size:23px;margin:2px 0 12px}
+.dtmf-dialer .muted{text-align:center}
+.keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:410px;margin:10px auto}
+.keypad .dial-key{
+ min-height:59px;
+ padding:8px 4px;
+ color:#111;
+ background:#ededf0;
+ border:1px solid #888;
+ border-radius:5px;
+ font-size:25px;
+ font-weight:normal;
+}
+.keypad .dial-key:active{background:#cfd0d7}
+.keypad .dial-key:disabled{opacity:.65}
+.dtmf-dialer .dtmf-display{max-width:410px;display:block;margin:10px auto;background:#fff}
+.dtmf-footer{margin-top:12px;padding:8px 10px;background:#e8e8e8;border:1px solid #aaa;display:flex;flex-direction:column;gap:5px}
+.dtmf-footer form{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dtmf-footer label{font-size:11px;font-weight:bold;color:#333}
+.dtmf-footer input{flex:1 1 150px;min-width:0}
+.dtmf-footer button{padding:6px 12px}
+.system-diagnostics{font-size:11px}
+.system-diagnostics[hidden]{display:none}
+.diagnostic{padding:4px 6px;margin-top:3px;border:1px solid #c99;background:#fff3f3;color:#8b0000;overflow-wrap:anywhere}
+.diagnostic.warning{background:#fff8df;border-color:#d6bd70;color:#795800}
+.diagnostic b{margin-right:4px}
+.notice.success{color:#17652a;background:#e3f2e6;border-color:#9cbea4}
+.notice.error{color:#9a0000;background:#fff0f0;border-color:#c99}
+@media(max-width:600px){
+ .dtmf-dialer{max-width:100%}
+ .keypad{width:100%;max-width:100%;gap:4px}
+ .keypad .dial-key{min-height:58px;font-size:23px}
+ .dtmf-footer form{align-items:stretch}
+ .dtmf-footer label{flex:1 1 100%}
+ .dtmf-footer button{min-height:40px}
+}
