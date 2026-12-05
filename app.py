@@ -436,7 +436,7 @@ def parse(line):
     # EchoLink-Verbindungen gezielt aus den tatsächlichen SVXLink-Logformaten lesen.
     # Die allgemeine Rufzeichen-Suche würde Zeitstempel wie "2026" fehlinterpretieren.
     incoming = re.search(
-        r"\\bIncoming\\s+EchoLink\\s+connection\\s+from\\s+([A-Z0-9-]{3,16})(?:\\s+\\(([^)]*)\\))?",
+        r"\bIncoming\s+EchoLink\s+connection\s+from\s+([A-Z0-9-]{3,16})(?:\s+\(([^)]*)\))?",
         line, re.I,
     )
     if incoming:
@@ -445,7 +445,7 @@ def parse(line):
         stations[callsign] = name or callsign
 
     qso_state = re.search(
-        r"^\\s*([A-Z0-9-]{3,16}):\\s+EchoLink\\s+QSO\\s+state\\s+changed\\s+to\\s+(CONNECTED|DISCONNECTED|CONNECTION\\s+LOST)\\b",
+        r"^\s*([A-Z0-9-]{3,16}):\s+EchoLink\s+QSO\s+state\s+changed\s+to\s+(CONNECTED|DISCONNECTED|CONNECTION\s+LOST)\b",
         line, re.I,
     )
     if qso_state:
@@ -455,12 +455,12 @@ def parse(line):
         else:
             stations.pop(callsign, None)
 
-    accepted = re.search(r"^\\s*([A-Z0-9-]{3,16}):\\s+Accepting\\s+connection\\b", line, re.I)
+    accepted = re.search(r"^\s*([A-Z0-9-]{3,16}):\s+Accepting\s+connection\b", line, re.I)
     if accepted:
         stations.setdefault(accepted.group(1).upper(), accepted.group(1).upper())
 
     disconnected = re.search(
-        r"^\\s*([A-Z0-9-]{3,16}):\\s+(?:Disconnecting|Disconnected|Connection\\s+closed)\\b",
+        r"^\s*([A-Z0-9-]{3,16}):\s+(?:Disconnecting|Disconnected|Connection\s+closed)\b",
         line, re.I,
     )
     if disconnected:
