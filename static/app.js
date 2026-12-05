@@ -17,13 +17,28 @@ function showDiagnostics(items){
  el.innerHTML=(items||[]).map(x=>'<div class="diagnostic '+(x.level==="error"?"error":x.level==="info"?"info":"warning")+'"><b>'+esc(x.source)+':</b> '+esc(x.message)+'</div>').join("");
  el.hidden=!(items||[]).length;
 }
+function setTalkgroupValue(id,value){
+ const el=$(id);if(!el)return;
+ el.replaceChildren();
+ const parts=String(value??"–").split(",");
+ parts.forEach((part,index)=>{
+  const token=document.createElement("span");
+  token.className="tg-status-token";
+  token.textContent=part.trim();
+  el.appendChild(token);
+  if(index<parts.length-1){
+   el.appendChild(document.createTextNode(","));
+   el.appendChild(document.createElement("wbr"));
+  }
+ });
+}
 function draw(d){
  const c=d.config||{},s=d.system||{},v=d.summary||{};
  if($("callsign"))$("callsign").textContent=c.callsign||"SVXLink";
  rows("logics",v.logics);rows("modules",v.modules);
- if($("tg-default"))$("tg-default").textContent=v.tg_default||"–";
- if($("tg-monitor"))$("tg-monitor").textContent=v.tg_monitor||"–";
- if($("tg-active"))$("tg-active").textContent=v.tg_active||d.current_tg||"–";
+ setTalkgroupValue("tg-default",v.tg_default||"–");
+ setTalkgroupValue("tg-monitor",v.tg_monitor||"–");
+ setTalkgroupValue("tg-active",v.tg_active||d.current_tg||"–");
  const rep=$("repeater");if(rep){rep.textContent=v.repeater||"Status nicht erkannt";rep.classList.toggle("off",!v.repeater||/unknown|unbekannt|stopped|idle/i.test(v.repeater))}
  const ref=$("reflector");if(ref){ref.textContent=v.reflector||"Status nicht erkannt";ref.classList.toggle("off",!/connected|verbunden/i.test(v.reflector||""))}
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
