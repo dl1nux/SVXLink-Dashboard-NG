@@ -545,7 +545,9 @@ def status():
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
-        "echolink": {"connected": bool(stations), "stations": [\n            {"callsign": call, "name": name} for call, name in sorted(stations.items())\n        ]},
+        "echolink": {"connected": bool(stations), "stations": [
+            {"callsign": call, "name": name} for call, name in sorted(stations.items())
+        ]},
         "system": sysinfo(), "dtmf": c.get("dtmf", {}),
         "service": c.get("svxlink", {}).get("service_name", "svxlink"),
     }
