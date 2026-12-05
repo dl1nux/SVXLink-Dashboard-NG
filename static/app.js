@@ -51,7 +51,7 @@ function renderHeardList(items){
   const seen=new Set();
   visible=items.filter(h=>{
    const raw=String(h.callsign||"").trim();
-   const key=raw.split(/[-#]/,1)[0].toUpperCase();
+   const key=raw.toUpperCase();
    if(!key||seen.has(key))return false;
    seen.add(key);return true;
   });
