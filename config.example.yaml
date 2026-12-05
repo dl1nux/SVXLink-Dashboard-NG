@@ -1,0 +1,23 @@
+svxlink:
+  config_file: /etc/svxlink/svxlink.conf
+  log_file: /var/log/svxlink
+  service_name: svxlink
+dtmf:
+  control_pty: /dev/shm/simplex_dtmf_ctrl
+  talkgroup:
+    prefix: "91"
+    start: "*"
+    suffix: "#"
+  quick_buttons:
+    - {label: "EchoLink", code: "2#"}
+    - {label: "Zurück", code: "##"}
+refresh:
+  status_seconds: 3
+  heard_seconds: 3
+  system_info_seconds: 15
+  event_limit: 80
+  heard_limit: 40
+system_actions:
+  restart_svxlink: true
+  reboot: true
+  shutdown: true
