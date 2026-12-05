@@ -133,6 +133,56 @@ def write_json_atomic(path: Path, value: Any) -> None:
         raise
 
 
+
+QUICK_BUTTONS_PATH = Path("/var/lib/svxlink-dashboard/quick-buttons.json")
+DEFAULT_QUICK_BUTTONS = [
+    {"label": "EchoLink", "code": "2#", "color": "#16803c", "text_color": "#ffffff"},
+    {"label": "Zurück", "code": "##", "color": "#555555", "text_color": "#ffffff"},
+    {"label": "TG262 DL", "code": "*91262#", "color": "#2563eb", "text_color": "#ffffff"},
+]
+
+
+def normalise_quick_buttons(value: Any) -> list[dict[str, str]]:
+    if not isinstance(value, list):
+        return []
+    result = []
+    for item in value[:30]:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label", "")).strip()
+        code = str(item.get("code", "")).strip().upper()
+        color = str(item.get("color", "#1769aa")).strip()
+        text_color = str(item.get("text_color", "#ffffff")).strip()
+        if not label or len(label) > 40 or not re.fullmatch(r"[0-9A-D*#]{1,48}", code):
+            continue
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            color = "#1769aa"
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", text_color):
+            text_color = "#ffffff"
+        result.append({"label": label, "code": code, "color": color.lower(), "text_color": text_color.lower()})
+    return result
+
+
+def quick_buttons() -> list[dict[str, str]]:
+    if QUICK_BUTTONS_PATH.exists():
+        raw = read_json(QUICK_BUTTONS_PATH, None)
+        if isinstance(raw, list):
+            return normalise_quick_buttons(raw)
+        # Beschädigte JSON-Dateien nicht überschreiben: Standardwerte nur im Speicher verwenden.
+        return DEFAULT_QUICK_BUTTONS.copy()
+    # Einmalige Migration vorhandener Einstellungen; danach ist ausschließlich JSON maßgeblich.
+    legacy = config().get("dtmf", {}).get("quick_buttons")
+    buttons = normalise_quick_buttons(legacy) if isinstance(legacy, list) else []
+    if not buttons:
+        buttons = DEFAULT_QUICK_BUTTONS.copy()
+    try:
+        write_json_atomic(QUICK_BUTTONS_PATH, buttons)
+    except OSError:
+        # Der Status-Endpunkt bleibt auch bei noch nicht eingerichteten Dateirechten nutzbar.
+        pass
+    return buttons
+
+
 def normalise_tgs(value: Any) -> dict[str, str]:
     if not isinstance(value, dict):
         return {}
@@ -584,10 +634,30 @@ def status():
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
-        "system": sysinfo(), "dtmf": c.get("dtmf", {}),
+        "system": sysinfo(), "dtmf": {**c.get("dtmf", {}), "quick_buttons": quick_buttons()},
         "service": c.get("svxlink", {}).get("service_name", "svxlink"),
         "refresh": {"status_seconds": max(0.5, min(30, float(r.get("status_seconds", 3))))},
     }
+
+
+@app.get("/api/admin/quick-buttons")
+def admin_get_quick_buttons(_: str = Depends(require_admin)):
+    return {"buttons": quick_buttons()}
+
+
+@app.put("/api/admin/quick-buttons")
+def admin_save_quick_buttons(body: dict[str, Any], _: str = Depends(require_admin)):
+    raw = body.get("buttons")
+    if not isinstance(raw, list) or len(raw) > 30:
+        raise HTTPException(400, "Es sind maximal 30 Schnellwahltasten erlaubt.")
+    buttons = normalise_quick_buttons(raw)
+    if len(buttons) != len(raw):
+        raise HTTPException(400, "Mindestens ein Button ist ungültig. Name: 1–40 Zeichen; DTMF-Code: 1–48 Zeichen aus 0–9, A–D, * und #.")
+    try:
+        write_json_atomic(QUICK_BUTTONS_PATH, buttons)
+    except OSError as exc:
+        raise HTTPException(500, f"Schnellwahltasten konnten nicht gespeichert werden: {exc}") from exc
+    return {"ok": True, "buttons": buttons}
 
 
 @app.get("/api/admin/pty")
