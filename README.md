@@ -176,6 +176,21 @@ SVXLink erzeugt für DTMF_CTRL_PTY ein Pseudo-Terminal und einen symbolischen Li
 
 Der Kernel-Symlink-Schutz bleibt eingeschaltet. Nicht auf /dev/shm ausweichen, den Symlink nicht auf svxlink-dashboard um-eigentümern und PrivateDevices=yes für den Dashboard-Dienst nicht aktivieren.
 
+Der normale Benutzer `pi` ist absichtlich nicht automatisch Mitglied von `svxlink-pty`. Deshalb kann er das Verzeichnis und den PTY-Link ohne zusätzliche Berechtigung nicht auflisten oder auflösen. Für reine Diagnose reichen die folgenden Befehle mit `sudo`:
+
+~~~bash
+sudo ls -l /run/svxlink-dtmf/dtmf_ctrl
+sudo readlink -f /run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+Optional kann `pi` dauerhaft in die PTY-Gruppe aufgenommen werden:
+
+~~~bash
+sudo usermod -aG svxlink-pty pi
+~~~
+
+Danach vollständig abmelden und neu anmelden. Diese Gruppenmitgliedschaft gewährt nicht nur Lesemöglichkeit für den Link, sondern direkten Zugriff auf das PTY und damit die Möglichkeit, DTMF-Steuersequenzen zu senden. Sie ist für den normalen Dashboard-Betrieb nicht erforderlich. Weder die Verzeichnisrechte aufweichen noch `chmod 777` verwenden.
+
 ### Rechte auf SVXLink-Konfiguration und Logdateien
 
 Das Backend läuft als svxlink-dashboard. Es benötigt Leserechte auf die konfigurierte svxlink.conf und das SVXLink-Log. Die konkreten Eigentümer und Gruppen unterscheiden sich je nach Installation. Prüfen:
