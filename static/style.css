@@ -331,3 +331,23 @@
 .site-footer{margin-top:0;flex:0 0 auto}
 .qrz-link{color:#315d83;text-decoration:none;border-bottom:1px dotted #7892aa;font-weight:normal}
 .qrz-link:hover{color:#064fa5;text-decoration:underline;border-bottom-style:solid}
+
+/* Heard list: compact fixed-height scroll area with roomier column separation. */
+.heard-panel .table-wrap{max-height:360px;overflow-y:auto;overflow-x:auto}
+.heard-panel table{table-layout:fixed;width:100%}
+.heard-panel th,.heard-panel td{padding-left:16px;padding-right:16px}
+.heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:150px;white-space:nowrap}
+.heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:150px}
+.heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:115px}
+.heard-panel th:nth-child(4),.heard-panel td:nth-child(4){width:auto}
+.heard-panel td:nth-child(4){overflow-wrap:anywhere}
+.heard-tg-value{display:inline-block;vertical-align:middle}
+.heard-tg-button{margin-left:7px;padding:2px 6px;min-width:23px;min-height:21px;font-size:11px;line-height:15px;vertical-align:middle;border-radius:2px}
+@media(max-width:600px){
+ .heard-panel .table-wrap{max-height:300px}
+ .heard-panel th,.heard-panel td{padding-left:8px;padding-right:8px}
+ .heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:132px}
+ .heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:110px}
+ .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:85px}
+ .heard-tg-button{margin-left:4px;padding:2px 5px}
+}
