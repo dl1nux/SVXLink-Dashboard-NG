@@ -18,7 +18,7 @@ PHP-freies Dashboard für SVXLink auf Raspberry Pi OS (erster Preview-Stand).
 Zusätzliche Raspberry-Pi-OS-Pakete:
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-venv python3-pip apache2
+sudo apt install -y git python3 python3-venv python3-pip apache2
 sudo a2enmod proxy proxy_http headers
 sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
 sudo install -d -o svxlink-dashboard -g svxlink-dashboard /opt/svxlink-dashboard
@@ -26,7 +26,11 @@ sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
 
-Projektdateien nach `/opt/svxlink-dashboard` kopieren. Dann:
+Projektdateien nach `/opt/svxlink-dashboard` kopieren (beispielsweise per `git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard`). Falls das Verzeichnis bereits durch `install -d` angelegt wurde, zuerst klonen mit:
+```bash
+sudo -u pi git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard
+```
+Danach:
 ```bash
 sudo python3 -m venv /opt/svxlink-dashboard/venv
 sudo /opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
@@ -75,10 +79,27 @@ sudo cp deploy/svxlink-dashboard.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now svxlink-dashboard
 sudo cp deploy/apache-svxlink-dashboard.conf /etc/apache2/sites-available/svxlink-dashboard.conf
+sudo nano /etc/apache2/sites-available/svxlink-dashboard.conf
+```
+In der Datei muss ein passender ServerName stehen (z. B. `hotspot` oder der lokale DNS-Name). Der Inhalt soll so aussehen:
+```apache
+<VirtualHost *:80>
+    ServerName hotspot
+    ProxyPreserveHost On
+    ProxyPass / http://127.0.0.1:8765/
+    ProxyPassReverse / http://127.0.0.1:8765/
+    ErrorLog ${APACHE_LOG_DIR}/svxlink-dashboard-error.log
+    CustomLog ${APACHE_LOG_DIR}/svxlink-dashboard-access.log combined
+</VirtualHost>
+```
+Dann Standardseite deaktivieren, Dashboard aktivieren und Apache prüfen:
+```bash
+sudo a2dissite 000-default.conf
 sudo a2ensite svxlink-dashboard
+sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
-Dashboard: `http://<raspberry-pi-ip>/`. HTTPS wird dringend empfohlen, insbesondere bei Zugriff außerhalb eines vertrauenswürdigen LAN.
+Dashboard: `http://<raspberry-pi-ip>/`. Unterseiten: `/tg.php` (Talkgroups), `/dtmf.php` (DTMF) und `/admin.php` (Administration). Die Endungen sind nur URL-Pfade; das Dashboard bleibt vollständig Python-basiert. HTTPS wird dringend empfohlen, insbesondere bei Zugriff außerhalb eines vertrauenswürdigen LAN.
 
 ## Dashboard aktualisieren
 
@@ -103,11 +124,22 @@ sudo systemctl restart svxlink-dashboard
 
 Falls Git meldet, dass `.git/FETCH_HEAD` nicht geschrieben werden kann, stimmen die Eigentümer-/Schreibrechte des Repositorys noch nicht. Den oben gezeigten `chown`- und `chmod`-Block erneut ausführen. Nicht `sudo git pull` verwenden: `root` hat eine separate Git-Konfiguration und benötigt eine eigene `safe.directory`-Freigabe.
 
-Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
+Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfernt Ausführungsrechte von `venv/bin/uvicorn` und anderen Programmen und führt zum systemd-Fehler `203/EXEC`. Der oben verwendete Modus `u+rwX,g+rX` erhält vorhandene Ausführungsrechte. Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
 - Konfiguration und Zugangsdaten: `/etc/svxlink-dashboard/`
 - Talkgroup-Daten: `/var/lib/svxlink-dashboard/`
 
 Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout ersetzen. Nach Updates mit geänderten Abhängigkeiten (z. B. `requirements.txt`) zusätzlich die dokumentierten Installationsschritte für Python-Pakete ausführen.
+
+### Installation vollständig abschließen
+Vor dem ersten Start die Berechtigungen auf die tatsächlich verwendeten SVXLink-Dateien abstimmen. Der Backend-Benutzer `svxlink-dashboard` benötigt Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile sowie Schreibrechte auf die Control-PTY. Beispielhaft kann eine gemeinsame Gruppe verwendet werden; die konkreten Gruppen- und PTY-Rechte hängen von der SVXLink-Installation ab. Nicht pauschal Apache oder `www-data` Zugriff geben.
+
+Die sudoers-Datei für Systemaktionen nur installieren, wenn diese Aktionen gewünscht sind:
+```bash
+sudo visudo -cf deploy/sudoers-svxlink-dashboard
+sudo install -o root -g root -m 0440 deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
+sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
+```
+Prüfe, ob die in der Datei verwendeten Programmpfade (`/bin/systemctl`, `/sbin/reboot`, `/sbin/shutdown`) auf deinem Raspberry Pi existieren. Bei abweichenden Pfaden Datei anpassen und erneut mit `visudo` prüfen.
 
 ## Konfiguration
 Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yaml`. `config.example.yaml` enthält die Standardwerte:
@@ -122,7 +154,7 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 
 Im Adminbereich kann die offizielle Liste auf Abruf aktualisiert und können eigene Talkgroups hinzugefügt oder gelöscht werden. Ein fehlgeschlagener Download verändert die bisherige offizielle Liste nicht. Bei gleicher TG-ID hat der eigene Eintrag Vorrang. Der Import erwartet die PHP-Array-Zuordnungen aus der genannten Quelle; falls deren Format geändert wird, meldet der Import einen Fehler und behält den letzten Datenstand.
 
-Rufzeichen und Logik-/Modulparameter werden aus `svxlink.conf` gelesen; sie werden nicht separat im Dashboard gepflegt.
+Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups werden aus `svxlink.conf` gelesen. Laufzeitstatus für TX/RX und Reflektorverbindung wird anhand von Logmeldungen heuristisch erkannt; die konkreten Meldungstexte unterscheiden sich je nach SVXLink-Version und müssen auf der Zielinstallation geprüft werden. Unbekannte Werte werden als nicht erkannt angezeigt. Rufzeichen und Logik-/Modulparameter werden nicht separat im Dashboard gepflegt.
 
 ## Sicherheit / bekannte Grenzen
 - Admin- und DTMF-Aktionen benötigen HTTP Basic Auth; ohne TLS nur im vertrauenswürdigen LAN betreiben.
