@@ -31,7 +31,7 @@ auth = HTTPBasic(auto_error=False)
 app = FastAPI(title="SVXLink Dashboard NG", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 events = deque(maxlen=200)
-heard = deque(maxlen=200)
+heard = deque(maxlen=5000)
 stations: set[str] = set()
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
@@ -513,7 +513,7 @@ def status():
         "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
         "summary": dashboard_summary(conf),
         "events": list(events)[:r.get("event_limit", 80)],
-        "heard": list(heard)[:r.get("heard_limit", 40)],
+        "heard": list(heard)[:5000],
         "talkgroups": {**official, **custom},
         "custom_talkgroups": sorted(custom.keys(), key=int),
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
