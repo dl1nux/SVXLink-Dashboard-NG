@@ -1,17 +1,9 @@
 const $=id=>document.getElementById(id);
-let dashboardCredential=null;
-function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function dashboardSendDtmf(code){
  code=String(code||"").trim();
  if(!/^[0-9A-D*#]{1,48}$/i.test(code))throw Error("Ungültige DTMF-Sequenz.");
- if(!dashboardCredential){
-  const u=prompt("Admin-Benutzer");if(u===null)throw Error("Abgebrochen");
-  const p=prompt("Admin-Passwort");if(p===null)throw Error("Abgebrochen");
-  dashboardCredential="Basic "+btoa(u+":"+p);
- }
- let r=await fetch("/api/dtmf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":dashboardCredential},body:JSON.stringify({code})});
+ const r=await fetch("/api/dtmf",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
  let d={};try{d=await r.json()}catch{}
- if(r.status===401){dashboardCredential=null;throw Error("Anmeldung fehlgeschlagen. Bitte erneut anmelden.")}
  if(!r.ok)throw Error(d.detail||"DTMF-Senden fehlgeschlagen");
  return d;
 }
