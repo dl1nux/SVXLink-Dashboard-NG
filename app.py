@@ -32,7 +32,7 @@ app = FastAPI(title="SVXLink Dashboard NG", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 events = deque(maxlen=200)
 heard = deque(maxlen=5000)
-stations: set[str] = set()
+stations: dict[str, str] = {}
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
@@ -433,12 +433,38 @@ def parse(line):
             heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
                               "tg_name": tgs().get(current_tg, "")})
 
-    cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
-    if "ECHOLINK" in up and cm:
-        if any(w in up for w in ("DISCONNECT", "LEFT", "LOGOUT")):
-            stations.discard(cm.group(1))
-        elif any(w in up for w in ("CONNECT", "LOGIN", "LOGGED IN")):
-            stations.add(cm.group(1))
+    # EchoLink-Verbindungen gezielt aus den tatsächlichen SVXLink-Logformaten lesen.
+    # Die allgemeine Rufzeichen-Suche würde Zeitstempel wie "2026" fehlinterpretieren.
+    incoming = re.search(
+        r"\\bIncoming\\s+EchoLink\\s+connection\\s+from\\s+([A-Z0-9-]{3,16})(?:\\s+\\(([^)]*)\\))?",
+        line, re.I,
+    )
+    if incoming:
+        callsign = incoming.group(1).upper()
+        name = (incoming.group(2) or "").strip()
+        stations[callsign] = name or callsign
+
+    qso_state = re.search(
+        r"^\\s*([A-Z0-9-]{3,16}):\\s+EchoLink\\s+QSO\\s+state\\s+changed\\s+to\\s+(CONNECTED|DISCONNECTED|CONNECTION\\s+LOST)\\b",
+        line, re.I,
+    )
+    if qso_state:
+        callsign, state = qso_state.group(1).upper(), qso_state.group(2).upper()
+        if state == "CONNECTED":
+            stations.setdefault(callsign, callsign)
+        else:
+            stations.pop(callsign, None)
+
+    accepted = re.search(r"^\\s*([A-Z0-9-]{3,16}):\\s+Accepting\\s+connection\\b", line, re.I)
+    if accepted:
+        stations.setdefault(accepted.group(1).upper(), accepted.group(1).upper())
+
+    disconnected = re.search(
+        r"^\\s*([A-Z0-9-]{3,16}):\\s+(?:Disconnecting|Disconnected|Connection\\s+closed)\\b",
+        line, re.I,
+    )
+    if disconnected:
+        stations.pop(disconnected.group(1).upper(), None)
 
 
 def poll():
@@ -519,7 +545,7 @@ def status():
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
-        "echolink": {"connected": bool(stations), "stations": sorted(stations)},
+        "echolink": {"connected": bool(stations), "stations": [\n            {"callsign": call, "name": name} for call, name in sorted(stations.items())\n        ]},
         "system": sysinfo(), "dtmf": c.get("dtmf", {}),
         "service": c.get("svxlink", {}).get("service_name", "svxlink"),
     }
