@@ -8,7 +8,7 @@ BEFORE=""
 AFTER=""
 write_state() {
  python3 - "$STATE" "$1" "$2" "${3:-}" "${4:-}" <<'PY'
-import json, os, sys, tempfile
+import grp, json, os, sys, tempfile
 from datetime import datetime, timezone
 path, state, message, old, new = sys.argv[1:]
 data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -18,14 +18,14 @@ fd,tmp=tempfile.mkstemp(prefix=".update-",dir=os.path.dirname(path))
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as f:
   json.dump(data,f,ensure_ascii=False);f.write("\\n");f.flush();os.fsync(f.fileno())
- os.replace(tmp,path)
+ os.chmod(tmp,0o640);os.chown(tmp,-1,grp.getgrnam("svxlink-dashboard").gr_gid)\n os.replace(tmp,path)
 except Exception:
  try:os.unlink(tmp)
  except OSError:pass
  raise
 PY
 }
-fail(){ write_state error "$1" "$BEFORE" "$AFTER"; exit 1; }
+fail(){ logger -t svxlink-dashboard-update -- "$1"; write_state error "$1" "$BEFORE" "$AFTER"; exit 1; }
 exec 9>/run/lock/svxlink-dashboard-update.lock
 flock -n 9 || exit 0
 write_state checking "Prüfe Repository und GitHub-Änderungen."
@@ -56,4 +56,4 @@ fi
 write_state restarting "Update installiert; Dashboard-Dienst wird neu gestartet." "$BEFORE" "$AFTER"
 sleep 2
 /bin/systemctl restart svxlink-dashboard || fail "Dashboard-Dienst konnte nicht neu gestartet werden."
-write_state success "Dashboard erfolgreich aktualisiert." "$BEFORE" "$AFTER"
+write_state success "Dashboard erfolgreich aktualisiert." "$BEFORE" "$AFTER"\nlogger -t svxlink-dashboard-update -- "Update erfolgreich: $BEFORE -> $AFTER"
