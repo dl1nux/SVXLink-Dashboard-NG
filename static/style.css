@@ -371,3 +371,12 @@
  .heard-tg-value{width:38px;text-align:right}
  .heard-tg-button{width:22px;min-width:22px;height:20px;margin-left:3px;padding:1px 0;white-space:nowrap}
 }
+
+/* Desktop alignment: content column matches the natural sidebar height, with no viewport-sized blank gap. */
+@media(min-width:1001px){
+ .layout{min-height:0;align-items:stretch}
+ .content{height:100%;min-height:0;align-self:stretch}
+ .heard-panel{flex:1 1 auto;min-height:460px}
+ .content>.dtmf-footer{margin-top:0}
+ .content>.site-footer{margin-top:0}
+}
