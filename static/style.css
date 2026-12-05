@@ -240,3 +240,7 @@
  white-space:nowrap;
 }
 .admin-persist-hint{display:inline-block;margin-top:5px;color:#17652a;font-size:12px}
+
+/* Alternating row colors in the three-part talkgroup status box, matching the info lists */
+.tg-state .tg-line:nth-of-type(odd){background:#fff}
+.tg-state .tg-line:nth-of-type(even){background:#ffffe9}
