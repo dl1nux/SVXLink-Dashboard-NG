@@ -404,7 +404,7 @@ def parse(line):
         runtime["tg_active"] = current_tg
 
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
-        if re.search(r"TRANSMITTER\\s+ON\\b|TX\\s+ON\\b|TX START|TRANSMITTING", up):
+        if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
             runtime["repeater"] = "TX"
             # EchoLink-Audio kommt am lokalen TX an. Ist genau eine Station
             # verbunden, kann sie eindeutig zugeordnet werden. Bei mehreren
@@ -418,7 +418,7 @@ def parse(line):
                     "time": stamp, "callsign": speaker, "tg": "",
                     "tg_name": "", "source": "EchoLink",
                 })
-        elif re.search(r"TRANSMITTER\\s+OFF\\b|TX\\s+OFF\\b|TX STOP|SQUELCH OPEN", up):
+        elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
             active_echo_station = ""
 
@@ -447,7 +447,7 @@ def parse(line):
         # beispielsweise die Jahreszahl 2026 nie als Rufzeichen erkannt wird.
         if "ECHOLINK" not in up:
             message = line[syslog_stamp.end():] if syslog_stamp else line
-            cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", message.upper())
+            cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", message.upper())
             if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
                 heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
                                   "tg_name": tgs().get(current_tg, "")})
