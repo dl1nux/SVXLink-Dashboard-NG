@@ -42,8 +42,8 @@ function renderHeardList(items){
  const mode=getHeardMode();
  const toggle=$("heard-view-toggle");
  if(toggle){
-  toggle.textContent=mode==="unique"?"Alle Einträge":"Nur Rufzeichen";
-  toggle.title=mode==="unique"?"Vollständigen Verlauf anzeigen":"Auf ein Eintrag pro Rufzeichen umschalten";
+  toggle.textContent=mode==="unique"?"Alle Einträge":"Zusammengefasst";
+  toggle.title=mode==="unique"?"Vollständigen Verlauf anzeigen":"Zusammengefasste Ansicht anzeigen";
   toggle.setAttribute("aria-pressed",mode==="all"?"true":"false");
  }
  let visible=items;
