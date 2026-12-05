@@ -34,6 +34,7 @@ stations: set[str] = set()
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
+log_status = {"ok": False, "message": "Log noch nicht geprüft"}
 
 
 def config() -> dict[str, Any]:
@@ -101,7 +102,10 @@ def normalise_tgs(value: Any) -> dict[str, str]:
 
 def talkgroup_sources() -> tuple[dict[str, str], dict[str, str], dict[str, Any]]:
     official_path, custom_path, meta_path = tg_paths()
-    official = normalise_tgs(read_json(official_path, read_json(DEFAULT_TGS, {})))
+    # An empty or invalid runtime file must not hide the bundled starter list.
+    official = normalise_tgs(read_json(official_path, {}))
+    if not official:
+        official = normalise_tgs(read_json(DEFAULT_TGS, {}))
     custom = normalise_tgs(read_json(custom_path, {}))
     metadata = read_json(meta_path, {})
     return official, custom, metadata
@@ -149,8 +153,13 @@ def read_conf():
     out = {"sections": {}, "callsign": ""}
     section = None
     if not p.is_file():
-        return {**out, "error": f"Nicht gefunden: {p}"}
-    for raw in p.read_text(errors="replace").splitlines():
+        return {**out, "error": f"Konfigurationsdatei nicht gefunden: {p}"}
+    try:
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as exc:
+        reason = "Zugriff verweigert" if isinstance(exc, PermissionError) else str(exc)
+        return {**out, "error": f"Konfigurationsdatei kann nicht gelesen werden ({p}): {reason}"}
+    for raw in lines:
         s = raw.strip()
         if not s or s.startswith(("#", ";")):
             continue
@@ -212,12 +221,44 @@ def sysinfo():
 
 def logfile():
     p = Path(config().get("svxlink", {}).get("log_file", "/var/log/svxlink"))
-    if p.is_file():
-        return p
-    if p.is_dir():
-        files = [x for x in p.iterdir() if x.is_file()]
-        return max(files, key=lambda x: x.stat().st_mtime) if files else None
-    return None
+    try:
+        if p.is_file():
+            return p
+        if p.is_dir():
+            files = [x for x in p.iterdir() if x.is_file()]
+            return max(files, key=lambda x: x.stat().st_mtime) if files else None
+        return None
+    except PermissionError as exc:
+        raise PermissionError(f"Kein Leserecht auf SVXLink-Logpfad {p}: {exc}") from exc
+    except OSError as exc:
+        raise OSError(f"SVXLink-Logpfad {p} kann nicht geprüft werden: {exc}") from exc
+
+
+def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None, str, str]:
+    dtmf_cfg = config().get("dtmf", {})
+    configured = str(dtmf_cfg.get("control_pty", "auto")).strip()
+    if configured.lower() != "auto":
+        return Path(configured), "fester Pfad aus config.yaml", ""
+    conf = conf if conf is not None else read_conf()
+    if conf.get("error"):
+        return None, "auto", f"PTY-Autoermittlung nicht möglich: {conf['error']}"
+    sections = conf.get("sections", {})
+    logic_names = [x.strip().strip(",;") for x in sections.get("GLOBAL", {}).get("LOGICS", "").split(",") if x.strip()]
+    candidates = []
+    for logic in logic_names:
+        value = sections.get(logic, {}).get("DTMF_CTRL_PTY", "").strip()
+        if value and value not in candidates:
+            candidates.append(value)
+    if not candidates:
+        for values in sections.values():
+            value = values.get("DTMF_CTRL_PTY", "").strip()
+            if value and value not in candidates:
+                candidates.append(value)
+    if not candidates:
+        return None, "auto", "Kein DTMF_CTRL_PTY in den konfigurierten Logics der svxlink.conf gefunden."
+    if len(candidates) > 1:
+        return Path(candidates[0]), "auto", f"Mehrere DTMF_CTRL_PTY gefunden; verwende zunächst {candidates[0]}."
+    return Path(candidates[0]), "auto", ""
 
 
 def parse(line):
@@ -256,11 +297,12 @@ def parse(line):
 
 
 def poll():
-    global cursor
-    p = logfile()
-    if not p:
-        return
+    global cursor, log_status
     try:
+        p = logfile()
+        if not p:
+            log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
+            return
         st = p.stat()
         ident = (str(p), st.st_ino)
         if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
@@ -270,8 +312,11 @@ def poll():
             for line in f:
                 parse(line)
             cursor = (*ident, f.tell())
-    except OSError:
-        pass
+        log_status = {"ok": True, "message": f"Logdatei lesbar: {p}"}
+    except PermissionError as exc:
+        log_status = {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        log_status = {"ok": False, "message": f"SVXLink-Log kann nicht gelesen werden: {exc}"}
 
 
 @app.get("/")
@@ -299,10 +344,23 @@ def status():
     poll()
     c = config()
     r = c.get("refresh", {})
+    conf = read_conf()
     official, custom, meta = talkgroup_sources()
+    pty_path, pty_source, pty_error = resolve_control_pty(conf)
+    diagnostics = []
+    if conf.get("error"):
+        diagnostics.append({"level": "error", "source": "svxlink.conf", "message": conf["error"]})
+    if not log_status.get("ok"):
+        diagnostics.append({"level": "warning", "source": "SVXLink-Log", "message": log_status["message"]})
+    if pty_error:
+        diagnostics.append({"level": "error", "source": "DTMF-PTY", "message": pty_error})
+    elif pty_path and not pty_path.exists():
+        diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad existiert aktuell nicht: {pty_path}"})
     return {
-        "config": read_conf(),
-        "summary": dashboard_summary(read_conf()),
+        "config": conf,
+        "diagnostics": diagnostics,
+        "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
+        "summary": dashboard_summary(conf),
         "events": list(events)[:r.get("event_limit", 80)],
         "heard": list(heard)[:r.get("heard_limit", 40)],
         "talkgroups": {**official, **custom},
@@ -384,13 +442,18 @@ def dtmf(body: dict[str, str], _: str = Depends(require_admin)):
     code = body.get("code", "")
     if not re.fullmatch(r"[0-9A-D*#]{1,48}", code, re.I):
         raise HTTPException(400, "Ungültige DTMF-Sequenz")
-    p = Path(config().get("dtmf", {}).get("control_pty", "/dev/shm/simplex_dtmf_ctrl"))
+    conf = read_conf()
+    p, source, error = resolve_control_pty(conf)
+    if error or p is None:
+        raise HTTPException(503, error or "DTMF-PTY konnte nicht ermittelt werden")
     try:
         with p.open("w") as f:
             f.write(code)
             f.flush()
+    except PermissionError as exc:
+        raise HTTPException(503, f"Keine Schreibberechtigung auf DTMF-PTY {p}: {exc}") from exc
     except OSError as exc:
-        raise HTTPException(503, f"PTY nicht verfügbar: {exc}") from exc
+        raise HTTPException(503, f"DTMF-PTY {p} nicht verfügbar: {exc}") from exc
     return {"ok": True}
 
 
