@@ -303,6 +303,7 @@
 
 /* Heard-list column sizing: compact timestamp, more room for talkgroup name. */
 .heard-panel table{table-layout:fixed;width:100%}
+.heard-panel th,.heard-panel td{padding-left:12px;padding-right:12px}
 .heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:142px;white-space:nowrap}
 .heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:112px}
 .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:68px}
