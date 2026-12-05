@@ -1,9 +1,8 @@
-// Keep the login for this browser tab while navigating between pages.
-const AUTH_KEY="svxlinkDashboardAdminAuth";
-let credential=sessionStorage.getItem(AUTH_KEY)||null;
+// Admin login uses a server-validated HttpOnly cookie (12-hour lifetime).
+let loginPromise=null;
 function auth(){
- if(credential)return Promise.resolve(credential);
- return new Promise(resolve=>{
+ if(loginPromise)return loginPromise;
+ loginPromise=new Promise(resolve=>{
   let modal=document.getElementById("admin-login-modal");
   if(!modal){
    modal=document.createElement("div");modal.id="admin-login-modal";modal.className="admin-login-overlay";
@@ -12,10 +11,67 @@ function auth(){
   }
   const form=modal.querySelector("form"),user=modal.querySelector("#admin-login-user"),pass=modal.querySelector("#admin-login-pass"),error=modal.querySelector(".admin-login-error");
   modal.hidden=false;error.textContent="";user.value="";pass.value="";user.focus();
-  const finish=value=>{modal.hidden=true;form.removeEventListener("submit",submit);modal.querySelector("[data-cancel]").removeEventListener("click",cancel);resolve(value)};
-  const cancel=()=>finish(null);
-  const submit=e=>{e.preventDefault();try{const raw=user.value+":"+pass.value;credential="Basic "+btoa(unescape(encodeURIComponent(raw)));sessionStorage.setItem(AUTH_KEY,credential);finish(credential)}catch(err){error.textContent="Anmeldedaten konnten nicht verarbeitet werden."}};
+  const finish=value=>{modal.hidden=true;form.removeEventListener("submit",submit);modal.querySelector("[data-cancel]").removeEventListener("click",cancel);loginPromise=null;resolve(value)};
+  const cancel=()=>finish(false);
+  const submit=async e=>{
+   e.preventDefault();
+   try{
+    const raw=user.value+":"+pass.value;
+    const basic="Basic "+btoa(unescape(encodeURIComponent(raw)));
+    const response=await fetch("/api/admin/login",{method:"POST",headers:{Authorization:basic},credentials:"same-origin"});
+    let data={};try{data=await response.json()}catch{}
+    if(!response.ok)throw Error(data.detail||"Anmeldung fehlgeschlagen");
+    pass.value="";
+    finish(true);
+   }catch(err){error.textContent=err.message;pass.focus()}
+  };
   form.addEventListener("submit",submit);modal.querySelector("[data-cancel]").addEventListener("click",cancel);
  });
+ return loginPromise;
 }
-async function req(url,opt={}){const a=await auth();if(!a)throw Error("Anmeldung abgebrochen");const h={...(opt.headers||{}),Authorization:a};if(opt.body)h["Content-Type"]="application/json";const r=await fetch(url,{...opt,headers:h});let d={};try{d=await r.json()}catch{}if(r.status===401){credential=null;sessionStorage.removeItem(AUTH_KEY);throw Error(d.detail||"Anmeldung fehlgeschlagen")}if(!r.ok)throw Error(d.detail||"HTTP "+r.status);return d}function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}async function load(){try{const d=await req("/api/admin/talkgroups");$("custom-list").innerHTML=Object.entries(d.custom).sort((a,b)=>Number(a[0])-Number(b[0])).map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+(d.official[id]?' <small>(überschreibt offiziell)</small>':'')+'</span><button class="danger" data-delete="'+esc(id)+'">Löschen</button></div>').join("")||'<div class="data-row">Keine eigenen Einträge</div>';$("import-msg").textContent="Letzter Import: "+(d.last_import?new Date(d.last_import).toLocaleString():"noch keiner")}catch(e){$("import-msg").textContent=e.message}}$("import").onclick=async()=>{if(!confirm("Offizielle Liste jetzt aktualisieren?"))return;try{const d=await req("/api/admin/talkgroups/import",{method:"POST",body:"{}"});$("import-msg").textContent=d.count+" Talkgroups importiert";await load()}catch(e){$("import-msg").textContent=e.message}};$("custom-form").onsubmit=async e=>{e.preventDefault();try{await req("/api/admin/talkgroups/custom",{method:"POST",body:JSON.stringify({id:$("tg-id").value,name:$("tg-name").value})});$("tg-id").value="";$("tg-name").value="";await load()}catch(err){alert(err.message)}};$("custom-list").onclick=async e=>{const b=e.target.closest("[data-delete]");if(!b||!confirm("Eigene Talkgroup löschen?"))return;try{await req("/api/admin/talkgroups/custom/"+encodeURIComponent(b.dataset.delete),{method:"DELETE"});await load()}catch(err){alert(err.message)}};document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{if(!confirm("Aktion wirklich ausführen?"))return;try{await req("/api/admin/"+b.dataset.action,{method:"POST",body:"{}"});alert("Befehl übergeben")}catch(e){alert(e.message)}});load();
+async function req(url,opt={}){
+ const run=()=>fetch(url,{...opt,credentials:"same-origin",headers:{...(opt.headers||{}),...(opt.body?{"Content-Type":"application/json"}:{})}});
+ let r=await run();
+ if(r.status===401){
+  let d={};try{d=await r.clone().json()}catch{}
+  const ok=await auth();if(!ok)throw Error("Anmeldung abgebrochen");
+  r=await run();
+ }
+ let d={};try{d=await r.json()}catch{}
+ if(r.status===401)throw Error(d.detail||"Anmeldung fehlgeschlagen");
+ if(!r.ok)throw Error(d.detail||"HTTP "+r.status);
+ return d;
+}
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){
+ try{
+  const d=await req("/api/admin/talkgroups");
+  $("custom-list").innerHTML=Object.entries(d.custom).sort((a,b)=>Number(a[0])-Number(b[0])).map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+(d.official[id]?' <small>(überschreibt offiziell)</small>':'')+'</span><button class="danger" data-delete="'+esc(id)+'">Löschen</button></div>').join("")||'<div class="data-row">Keine eigenen Einträge</div>';
+  $("import-msg").textContent="Letzter Import: "+(d.last_import?new Date(d.last_import).toLocaleString():"noch keiner");
+ }catch(e){$("import-msg").textContent=e.message}
+}
+$("import").onclick=async()=>{
+ if(!confirm("Offizielle Liste jetzt aktualisieren?"))return;
+ try{const d=await req("/api/admin/talkgroups/import",{method:"POST",body:"{}"});$("import-msg").textContent=d.count+" Talkgroups importiert";await load()}
+ catch(e){$("import-msg").textContent=e.message}
+};
+$("custom-form").onsubmit=async e=>{
+ e.preventDefault();
+ try{await req("/api/admin/talkgroups/custom",{method:"POST",body:JSON.stringify({id:$("tg-id").value,name:$("tg-name").value})});$("tg-id").value="";$("tg-name").value="";await load()}
+ catch(err){alert(err.message)}
+};
+$("custom-list").onclick=async e=>{
+ const b=e.target.closest("[data-delete]");if(!b||!confirm("Eigene Talkgroup löschen?"))return;
+ try{await req("/api/admin/talkgroups/custom/"+encodeURIComponent(b.dataset.delete),{method:"DELETE"});await load()}
+ catch(err){alert(err.message)}
+};
+document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
+ if(!confirm("Aktion wirklich ausführen?"))return;
+ b.disabled=true;
+ try{
+  const d=await req("/api/admin/"+b.dataset.action,{method:"POST",body:"{}"});
+  alert(d.message||"Befehl wurde erfolgreich übergeben.");
+ }catch(e){alert("Systemaktion fehlgeschlagen:\\n"+e.message)}
+ finally{b.disabled=false}
+});
+load();
