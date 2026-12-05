@@ -437,3 +437,22 @@
  .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:76px;white-space:nowrap}
  .heard-panel th:nth-child(4),.heard-panel td:nth-child(4){width:auto}
 }
+
+/* Desktop overview: extend the fixed-height panel so the quick-action bar
+   ends level with the sidebar; keep scrolling inside the table area. */
+@media(min-width:1001px){
+ .heard-panel{
+  flex:1 1 auto;
+  min-height:580px;
+  display:flex;
+  flex-direction:column;
+ }
+ .heard-panel .table-wrap{
+  flex:1 1 0;
+  height:0;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:auto;
+ }
+}
