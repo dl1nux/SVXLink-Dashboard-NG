@@ -27,6 +27,7 @@ USER="${SUDO_USER:-}"
 [[ -n "$USER" && "$USER" != root && "$USER" != "$SVC" ]] || fail "Bitte aus einem normalen Benutzerkonto mit sudo starten."
 id "$USER" >/dev/null 2>&1 || fail "Benutzer $USER nicht gefunden."
 id svxlink >/dev/null 2>&1 || fail "Der SVXLink-Systembenutzer svxlink fehlt. Bitte zuerst SVXLink installieren."
+systemctl list-unit-files svxlink.service --no-legend 2>/dev/null | grep -q '^svxlink.service' || fail "svxlink.service fehlt. Bitte zuerst SVXLink installieren bzw. den Service-Namen prüfen."
 log "Installiere benötigte Pakete."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
