@@ -488,3 +488,24 @@
 .quick-button-edit-actions{display:flex;gap:6px;flex-wrap:wrap}
 .quick-button-edit-actions button{min-width:38px}
 @media(max-width:700px){.quick-button-edit-row{display:block}.quick-button-edit-fields{grid-template-columns:1fr 1fr}.quick-button-edit-actions{margin-top:10px}}
+
+
+/* Admin: Schnellwahltasten kompakt und am Seitenende darstellen. */
+.quick-buttons-admin{margin-top:0;margin-bottom:0;padding:8px}
+.quick-buttons-admin>p{margin:5px 0 7px;font-size:11px;line-height:1.35}
+.quick-buttons-admin h2{margin-bottom:6px;padding:4px 7px}
+.quick-buttons-editor{gap:5px;margin:7px 0}
+.quick-button-edit-row{align-items:center;gap:7px;padding:6px 8px;border-radius:4px}
+.quick-button-edit-fields{grid-template-columns:minmax(110px,1.2fr) minmax(120px,1fr) 76px 76px;gap:7px}
+.quick-button-edit-fields label{gap:3px;font-size:11px}
+.quick-button-edit-fields input{padding:4px 5px;font-size:12px}
+.quick-button-edit-fields input[type=color]{height:29px;padding:2px}
+.quick-button-edit-actions{gap:4px}
+.quick-button-edit-actions button{min-width:30px;padding:4px 7px;font-size:11px}
+.quick-buttons-admin .toolbar{gap:6px;margin:6px 0 0}
+.quick-buttons-admin .toolbar button{padding:5px 9px;font-size:11px}
+@media(max-width:700px){
+ .quick-button-edit-row{padding:7px}
+ .quick-button-edit-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .quick-button-edit-actions{margin-top:6px}
+}
