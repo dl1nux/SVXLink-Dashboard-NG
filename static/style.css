@@ -94,3 +94,16 @@
   .svx-submark{font-size:14px;letter-spacing:2px}
   .station{font-size:23px}
 }
+
+/* Compact talkgroup directory and configurable DTMF shortcuts */
+.tg-list .data-row{min-height:27px;padding:3px 7px;gap:6px;line-height:18px}
+.tg-list .data-row button{padding:3px 8px;font-size:11px;line-height:16px}
+.tg-list .data-row span{min-width:0;overflow-wrap:anywhere}
+.quick-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.quick-button{min-width:105px;min-height:42px;padding:8px 12px}
+@media(max-width:600px){
+ .tg-list .data-row{min-height:32px;padding:4px 6px}
+ .tg-list .data-row button{min-height:34px;padding:5px 8px}
+ .quick-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .quick-button{min-width:0;width:100%;min-height:46px}
+}
