@@ -351,3 +351,23 @@
  .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:85px}
  .heard-tg-value{width:52px}.heard-tg-button{width:24px;min-width:24px;margin-left:4px;padding:2px 0}
 }
+
+/* Desktop: let the content column stretch to the sidebar height; anchor quick buttons at its bottom. */
+@media(min-width:1001px){
+ .content{height:auto;min-height:0;align-self:stretch}
+ .heard-panel{min-height:460px;flex:0 0 auto}
+ .content>.dtmf-footer{margin-top:auto}
+}
+/* Mobile heard table: use the available width, keep TG action on one line, wrap long TG names. */
+@media(max-width:600px){
+ .heard-panel .table-wrap{overflow-x:hidden}
+ .heard-panel table{width:100%;min-width:0;table-layout:fixed}
+ .heard-panel th,.heard-panel td{padding-left:5px;padding-right:5px}
+ .heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:105px;white-space:nowrap}
+ .heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:82px;overflow-wrap:anywhere}
+ .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:78px;white-space:nowrap}
+ .heard-panel th:nth-child(4),.heard-panel td:nth-child(4){width:auto}
+ .heard-panel td:nth-child(4){white-space:normal;overflow-wrap:anywhere}
+ .heard-tg-value{width:38px;text-align:right}
+ .heard-tg-button{width:22px;min-width:22px;height:20px;margin-left:3px;padding:1px 0;white-space:nowrap}
+}
