@@ -586,6 +586,7 @@ def status():
         ]},
         "system": sysinfo(), "dtmf": c.get("dtmf", {}),
         "service": c.get("svxlink", {}).get("service_name", "svxlink"),
+        "refresh": {"status_seconds": max(0.5, min(30, float(r.get("status_seconds", 3))))},
     }
 
 
