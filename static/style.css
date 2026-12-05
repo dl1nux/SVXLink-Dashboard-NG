@@ -263,3 +263,11 @@
 .admin-grid{align-items:stretch}
 .admin-box{min-width:0}
 @media(max-width:760px){.admin-grid{grid-template-columns:1fr}}
+
+/* Fixed admin layout: explicit positions, independent of markup/order changes. */
+.admin-grid{grid-template-areas:"official actions" "custom pty"}
+#admin-official{grid-area:official}
+#admin-actions{grid-area:actions}
+#admin-custom{grid-area:custom}
+#admin-pty{grid-area:pty}
+@media(max-width:760px){.admin-grid{grid-template-areas:"official" "custom" "actions" "pty"}}
