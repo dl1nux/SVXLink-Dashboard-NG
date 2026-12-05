@@ -169,7 +169,7 @@ dtmf:
 ```
 Für automatische PTY-Ermittlung setze `dtmf.control_pty: auto`. Das Backend sucht dann in den in `[GLOBAL] LOGICS` aufgeführten Logic-Abschnitten nach `DTMF_CTRL_PTY`. Wenn mehrere verschiedene Pfade gefunden werden, wird der erste Pfad der Logic-Liste verwendet und eine Diagnose angezeigt. Für Tests kann stattdessen ein fester Pfad eingetragen werden, zum Beispiel `control_pty: /dev/shm/simplex_dtmf_ctrl`. Bei einer bereits installierten Instanz muss dieser Wert einmalig in `/etc/svxlink-dashboard/config.yaml` geändert werden.
 
-Auf der DTMF-Unterseite sendet jede Taste (0–9, A–D, `*`, `#`) ihr Zeichen sofort einzeln an das Control-PTY. Ein kleines Eingabefeld zum Senden kompletter DTMF-Sequenzen befindet sich zusätzlich im Footer jeder Seite. Beide Funktionen benötigen die Admin-Anmeldung.
+Auf der DTMF-Unterseite sendet jede Taste (0–9, A–D, `*`, `#`) ihr Zeichen sofort einzeln an das Control-PTY. Ein kleines Eingabefeld zum Senden kompletter DTMF-Sequenzen befindet sich zusätzlich im Footer jeder Seite. DTMF-Tasten, Schnellwahltasten und die DTMF-Eingabe benötigen keine Admin-Anmeldung. Der DTMF-Endpunkt ist deshalb bewusst ohne HTTP Basic Auth erreichbar.
 
 Die Talkgroup-Codes folgen dem Schema `start + prefix + TG-ID + suffix`; andere DTMF-Funktionen können als beliebige gültige Sequenz eingetragen werden. Erlaubte Zeichen sind `0-9`, `A-D`, `*` und `#`, maximal 48 Zeichen. Die Schnellwahltasten werden aus der Konfiguration geladen; nach dem Bearbeiten der Datei die Seite neu laden (ein Dienstneustart ist normalerweise nicht nötig). Die Konfiguration muss gültiges YAML bleiben und die Einrückung ist wichtig.
 
@@ -184,7 +184,7 @@ Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups we
 Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer aller Seiten. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt.
 
 ## Sicherheit / bekannte Grenzen
-- Admin- und DTMF-Aktionen benötigen HTTP Basic Auth; ohne TLS nur im vertrauenswürdigen LAN betreiben.
+- Nur administrative Aktionen (SVXLink-Neustart, Raspberry-Pi-Neustart/Shutdown sowie Talkgroup-Import und Verwaltung eigener Talkgroups) benötigen HTTP Basic Auth. DTMF-Senden ist bewusst ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann daher DTMF-Sequenzen an SVXLink senden. Das kann je nach SVXLink-Konfiguration auch Steuerfunktionen auslösen. Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben; HTTPS wird bei Zugriff über nicht vertrauenswürdige Netze dringend empfohlen.
 - Keine frei übermittelten Shell-Kommandos; Systemaktionen sind fest whitelisted.
 - Die SVXLink-Konfiguration wird nicht verändert.
 - Logrotation wird anhand Inode/Dateigröße erkannt; bei komplexen Logsetups Logpfad anpassen.
