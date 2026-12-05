@@ -108,8 +108,9 @@ if(sidebarDtmfForm)sidebarDtmfForm.addEventListener("submit",async e=>{
  catch(err){if(status){status.textContent=err.message;status.className="sidebar-dtmf-message error";}}
  finally{button.disabled=false}
 });
-async function refresh(){try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("Status-API antwortet mit HTTP "+r.status);draw(await r.json())}catch(e){if($("callsign"))$("callsign").textContent="Backend nicht erreichbar";showDiagnostics([{level:"error",source:"Dashboard",message:e.message}])}}
-refresh();setInterval(refresh,3000);
+let refreshTimer=null;
+async function refresh(){let delay=1000;try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("Status-API antwortet mit HTTP "+r.status);const data=await r.json();draw(data);const configured=Number(data.refresh?.status_seconds);if(Number.isFinite(configured))delay=Math.max(500,Math.min(30000,configured*1000))}catch(e){if($("callsign"))$("callsign").textContent="Backend nicht erreichbar";showDiagnostics([{level:"error",source:"Dashboard",message:e.message}])}finally{clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,delay)}}
+refresh();
 
 function renderQuickButtons(buttons){
  const host=$("global-quick-buttons");if(!host)return;
