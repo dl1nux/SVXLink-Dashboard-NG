@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import html
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -16,7 +18,7 @@ from typing import Any
 
 import psutil
 import yaml
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,16 +44,57 @@ def config() -> dict[str, Any]:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
-def require_admin(c: HTTPBasicCredentials | None = Depends(auth)):
+def admin_credentials_valid(c: HTTPBasicCredentials | None) -> bool:
     u = os.getenv("DASHBOARD_ADMIN_USER", "")
     p = os.getenv("DASHBOARD_ADMIN_PASSWORD", "")
-    if c is None or not u or not p or not (
-        secrets.compare_digest(c.username, u) and secrets.compare_digest(c.password, p)
-    ):
-        # Do not send WWW-Authenticate: let the dashboard show its own
-        # username/password form instead of the browser's ambiguous native dialog.
+    return bool(c and u and p and secrets.compare_digest(c.username, u)
+                and secrets.compare_digest(c.password, p))
+
+
+def admin_session_token(username: str, issued: int) -> str:
+    password = os.getenv("DASHBOARD_ADMIN_PASSWORD", "")
+    secret = hashlib.sha256((username + ":" + password).encode("utf-8")).digest()
+    message = f"{username}:{issued}".encode("utf-8")
+    signature = hmac.new(secret, message, hashlib.sha256).hexdigest()
+    return f"{issued}.{signature}"
+
+
+def admin_session_valid(token: str | None) -> bool:
+    username = os.getenv("DASHBOARD_ADMIN_USER", "")
+    if not token or not username:
+        return False
+    try:
+        issued_text, signature = token.split(".", 1)
+        issued = int(issued_text)
+    except (ValueError, TypeError):
+        return False
+    now = int(datetime.now(timezone.utc).timestamp())
+    if issued > now or now - issued > 12 * 60 * 60:
+        return False
+    expected = admin_session_token(username, issued)
+    return secrets.compare_digest(token, expected)
+
+
+@app.post("/api/admin/login")
+def admin_login(response: Response, c: HTTPBasicCredentials | None = Depends(auth)):
+    if not admin_credentials_valid(c):
         raise HTTPException(401, "Benutzername oder Passwort falsch")
-    return c.username
+    issued = int(datetime.now(timezone.utc).timestamp())
+    response.set_cookie(
+        "svxlink_admin_session", admin_session_token(c.username, issued),
+        max_age=12 * 60 * 60, httponly=True, samesite="strict", path="/",
+        secure=False,
+    )
+    return {"ok": True, "expires_in": 12 * 60 * 60}
+
+
+def require_admin(request: Request, c: HTTPBasicCredentials | None = Depends(auth)):
+    if admin_session_valid(request.cookies.get("svxlink_admin_session")):
+        return os.getenv("DASHBOARD_ADMIN_USER", "")
+    if admin_credentials_valid(c):
+        return c.username
+    # Do not send WWW-Authenticate: the dashboard displays its own login form.
+    raise HTTPException(401, "Anmeldung erforderlich oder Sitzung abgelaufen")
 
 
 def tg_paths() -> tuple[Path, Path, Path]:
@@ -545,8 +588,18 @@ def action(action: str, _: str = Depends(require_admin)):
     if action not in cmds or not cmds[action][0]:
         raise HTTPException(404, "Aktion nicht verfügbar")
     try:
-        subprocess.Popen(cmds[action][1], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run(
+            cmds[action][1], stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, timeout=10, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        # A reboot/shutdown may terminate the service while the command is executing.
+        if action in ("reboot", "shutdown"):
+            return {"ok": True, "message": "Systemaktion wurde gestartet."}
+        raise HTTPException(503, "Zeitüberschreitung beim Ausführen der Systemaktion") from exc
     except OSError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    return {"ok": True}
+        raise HTTPException(503, f"Systemaktion konnte nicht gestartet werden: {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or f"Exit-Code {result.returncode}").strip()
+        raise HTTPException(503, f"Systemaktion fehlgeschlagen: {detail}")
+    return {"ok": True, "message": "Systemaktion wurde ausgeführt."}
