@@ -45,7 +45,25 @@ DASHBOARD_ADMIN_PASSWORD=LANGES_EIGENES_PASSWORT
 ```
 
 ### Rechte und Dienste
-Der Dienst benötigt Leserechte auf die konfigurierte SVXLink-Konfiguration und das Logfile sowie Schreibrechte auf die DTMF-PTY. Passe Gruppenmitgliedschaften/ACLs gezielt an deine Installation an. Apache soll **nicht** als Benutzer `svxlink` laufen.
+
+**Apache bleibt beim Raspberry-Pi-OS-Standardbenutzer `www-data`.** Apache dient hier nur als Reverse Proxy zu FastAPI auf `127.0.0.1:8765`; er liest weder SVXLink-Konfiguration noch Logdateien und benötigt keinen Zugriff auf die DTMF-PTY. Stelle Apache daher nicht auf den Benutzer `svxlink` um und füge `www-data` auch nicht zur SVXLink-Gruppe hinzu.
+
+Prüfe bei einer bestehenden Installation die Apache-Benutzereinstellung:
+```bash
+grep -E '^export APACHE_RUN_(USER|GROUP)=' /etc/apache2/envvars
+```
+Auf Raspberry Pi OS sollten dort normalerweise `www-data` und `www-data` stehen. Falls für die frühere Dashboard-Version `svxlink` eingetragen wurde, ändere die beiden Werte in `/etc/apache2/envvars` wieder auf:
+```bash
+export APACHE_RUN_USER=www-data
+export APACHE_RUN_GROUP=www-data
+```
+Anschließend:
+```bash
+sudo apache2ctl configtest
+sudo systemctl restart apache2
+```
+
+Der **Backend-Dienst** `svxlink-dashboard` benötigt Leserechte auf die konfigurierte SVXLink-Konfiguration und das Logfile sowie Schreibrechte auf die DTMF-PTY. Gib diese Rechte ausschließlich diesem Backend-Benutzer, beispielsweise über eine passende, installationsabhängige Gruppenmitgliedschaft oder gezielte ACLs. Prüfe die tatsächlichen Eigentümer und Rechte mit `namei -l /etc/svxlink/svxlink.conf` beziehungsweise für deinen konfigurierten Log- und PTY-Pfad. Apache selbst benötigt diese Rechte nicht.
 
 Die Datei `deploy/sudoers-svxlink-dashboard` ist ein eng begrenztes Beispiel für die drei Systemaktionen. Vor Verwendung Service-Namen und Programmpfade prüfen, bei Bedarf anpassen, nach `/etc/sudoers.d/` installieren und mit `visudo -cf` validieren. Die Datei erlaubt absichtlich nur festgelegte Befehle; keine pauschalen Shell-Rechte vergeben.
 
