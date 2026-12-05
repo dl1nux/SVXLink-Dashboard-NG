@@ -225,6 +225,8 @@ Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout erset
 ### Installation vollständig abschließen
 Vor dem ersten Start die Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile prüfen. Für die DTMF-Control-PTY die oben beschriebene Einrichtung verwenden; sie setzt die erforderlichen Gruppenrechte bei jedem SVXLink-Start neu. Nicht pauschal Apache oder `www-data` Zugriff geben.
 
+Die Admin-Anmeldung wird nach erfolgreicher Prüfung als signiertes, **HttpOnly**-Cookie für 12 Stunden gespeichert. Das Passwort selbst wird nicht im Browser-Speicher abgelegt. Das Cookie gilt für denselben Hostnamen/dieselbe IP-Adresse, unter der das Dashboard geöffnet wurde. Bei HTTP ist das Cookie nicht transportverschlüsselt; deshalb nur im vertrauenswürdigen LAN verwenden oder HTTPS einrichten.
+
 Die sudoers-Datei für Systemaktionen nur installieren, wenn diese Aktionen gewünscht sind:
 ```bash
 sudo visudo -cf /opt/svxlink-dashboard/deploy/sudoers-svxlink-dashboard
