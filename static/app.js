@@ -24,12 +24,9 @@ function setTalkgroupValue(id,value){
  parts.forEach((part,index)=>{
   const token=document.createElement("span");
   token.className="tg-status-token";
-  token.textContent=part.trim();
+  token.textContent=part.trim()+(index<parts.length-1?",":"");
   el.appendChild(token);
-  if(index<parts.length-1){
-   el.appendChild(document.createTextNode(","));
-   el.appendChild(document.createElement("wbr"));
-  }
+  if(index<parts.length-1)el.appendChild(document.createElement("wbr"));
  });
 }
 function draw(d){
