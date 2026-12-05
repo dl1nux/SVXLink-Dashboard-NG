@@ -43,6 +43,41 @@ async function req(url,opt={}){
  return d;
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+let quickButtons=[];
+function renderQuickButtonsEditor(){
+ const host=$("quick-buttons-editor");if(!host)return;
+ host.innerHTML=quickButtons.map((b,i)=>'<div class="quick-button-edit-row" data-index="'+i+'"><div class="quick-button-edit-fields"><label>Name<input data-field="label" maxlength="40" value="'+esc(b.label)+'" required></label><label>DTMF-Code<input data-field="code" maxlength="48" value="'+esc(b.code)+'" required></label><label>Buttonfarbe<input data-field="color" type="color" value="'+esc(/^#[0-9a-f]{6}$/i.test(b.color||"")?b.color:"#1769aa")+'"></label><label>Textfarbe<input data-field="text_color" type="color" value="'+esc(/^#[0-9a-f]{6}$/i.test(b.text_color||"")?b.text_color:"#ffffff")+'"></label></div><div class="quick-button-edit-actions"><button type="button" class="secondary" data-move="-1" '+(i===0?"disabled":"")+'>↑</button><button type="button" class="secondary" data-move="1" '+(i===quickButtons.length-1?"disabled":"")+'>↓</button><button type="button" class="danger" data-remove>Entfernen</button></div></div>').join("")||'<div class="muted">Noch keine Schnellwahltasten angelegt.</div>';
+}
+async function loadQuickButtons(){
+ try{const d=await req("/api/admin/quick-buttons");quickButtons=Array.isArray(d.buttons)?d.buttons:[];renderQuickButtonsEditor()}
+ catch(e){$("quick-buttons-message").textContent=e.message;$("quick-buttons-message").className="notice error"}
+}
+function readQuickButtonsEditor(){
+ return [...document.querySelectorAll(".quick-button-edit-row")].map(row=>{
+  const value=field=>row.querySelector('[data-field="'+field+'"]').value.trim();
+  return {label:value("label"),code:value("code").toUpperCase(),color:value("color"),text_color:value("text_color")};
+ });
+}
+const quickEditor=$("quick-buttons-editor");
+if(quickEditor)quickEditor.addEventListener("click",e=>{
+ const row=e.target.closest(".quick-button-edit-row");if(!row)return;
+ const index=Number(row.dataset.index);
+ if(e.target.closest("[data-remove]")){quickButtons.splice(index,1);renderQuickButtonsEditor();return}
+ const move=e.target.closest("[data-move]");if(move){const next=index+Number(move.dataset.move);if(next>=0&&next<quickButtons.length){[quickButtons[index],quickButtons[next]]=[quickButtons[next],quickButtons[index]];renderQuickButtonsEditor()}}
+});
+const addQuickButton=$("quick-button-add");
+if(addQuickButton)addQuickButton.onclick=()=>{if(quickButtons.length>=30){$("quick-buttons-message").textContent="Maximal 30 Buttons möglich.";return}quickButtons.push({label:"Neuer Button",code:"",color:"#1769aa",text_color:"#ffffff"});renderQuickButtonsEditor()};
+const saveQuickButtons=$("quick-buttons-save");
+if(saveQuickButtons)saveQuickButtons.onclick=async()=>{
+ const buttons=readQuickButtonsEditor();
+ if(buttons.some(b=>!b.label||b.label.length>40||!/^[0-9A-D*#]{1,48}$/i.test(b.code))){$("quick-buttons-message").textContent="Bitte alle Namen und DTMF-Codes prüfen (0–9, A–D, * und #).";$("quick-buttons-message").className="notice error";return}
+ saveQuickButtons.disabled=true;
+ try{const d=await req("/api/admin/quick-buttons",{method:"PUT",body:JSON.stringify({buttons})});quickButtons=d.buttons;renderQuickButtonsEditor();$("quick-buttons-message").textContent="Schnellwahltasten gespeichert."; $("quick-buttons-message").className="notice success"}
+ catch(e){$("quick-buttons-message").textContent=e.message;$("quick-buttons-message").className="notice error"}
+ finally{saveQuickButtons.disabled=false}
+};
+
 async function load(){
  try{
   const d=await req("/api/admin/talkgroups");
@@ -103,3 +138,4 @@ if(updateButton)updateButton.onclick=async()=>{
 };
 refreshUpdateStatus().then(d=>{if(d&&["checking","updating","restarting"].includes(d.state))pollUpdate()});
 load();
+loadQuickButtons();
