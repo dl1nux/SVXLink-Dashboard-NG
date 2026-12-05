@@ -30,6 +30,7 @@ function setTalkgroupValue(id,value){
  });
 }
 function draw(d){
+ window.__svxStatus=d;
  const c=d.config||{},s=d.system||{},v=d.summary||{};
  if($("callsign"))$("callsign").textContent=c.callsign||"SVXLink";
  rows("logics",v.logics);rows("modules",v.modules);
@@ -41,11 +42,13 @@ function draw(d){
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
  if($("echo-users"))$("echo-users").textContent=(d.echolink?.stations||[]).join(", ")||"Keine User verbunden";
  if($("system"))$("system").innerHTML=esc(s.model||"Raspberry Pi")+"<br>CPU "+esc(s.cpu)+"% · RAM "+esc(s.ram)+"%<br>"+esc(s.os||"Linux")+" · "+esc(s.arch||"");
- if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,18).map(h=>{
+ if($("heard"))$("heard").innerHTML=(d.heard||[]).slice(0,100).map(h=>{
   const raw=String(h.callsign||"").trim();
   const base=raw.split(/[-#]/,1)[0].toUpperCase();
   const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
-  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td>'+esc(h.tg)+'</td><td>'+esc(h.tg_name)+'</td></tr>';
+  const tg=String(h.tg||"").trim();
+  const tgButton=/^\\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
+  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
  if($("updated"))$("updated").textContent="Aktualisiert "+new Date().toLocaleTimeString();
  renderQuickButtons(d.dtmf?.quick_buttons||[]);
@@ -82,4 +85,22 @@ document.addEventListener("click",async e=>{
   if(msg){msg.textContent="DTMF-Sequenz "+b.dataset.code+" wurde übergeben.";msg.className="notice success";}
  }catch(err){if(msg){msg.textContent=err.message;msg.className="notice error";}}
  finally{b.disabled=false;}
+});
+
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-heard-tg]");if(!b)return;
+ const d=window.__svxStatus||{};
+ const t=d.dtmf?.talkgroup||{};
+ const code=String(t.start??"*")+String(t.prefix??"")+b.dataset.heardTg+String(t.suffix??"#");
+ try{
+  b.disabled=true;
+  const r=await fetch("/api/dtmf",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+  let result={};try{result=await r.json()}catch{}
+  if(!r.ok)throw Error(result.detail||"Talkgroup-Wechsel fehlgeschlagen");
+  const msg=$("quick-button-message");
+  if(msg){msg.textContent="Talkgroup "+b.dataset.heardTg+" wurde an SVXLink übergeben.";msg.className="notice success";}
+ }catch(err){
+  const msg=$("quick-button-message");
+  if(msg){msg.textContent=err.message;msg.className="notice error";}
+ }finally{b.disabled=false}
 });
