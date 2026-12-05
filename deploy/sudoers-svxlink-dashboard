@@ -2,4 +2,4 @@
 svxlink-dashboard ALL=(root) NOPASSWD: /bin/systemctl restart svxlink
 svxlink-dashboard ALL=(root) NOPASSWD: /sbin/reboot
 svxlink-dashboard ALL=(root) NOPASSWD: /sbin/shutdown -h now
-svxlink-dashboard ALL=(root) NOPASSWD: /usr/local/sbin/svxlink-dashboard-update
+svxlink-dashboard ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=svxlink-dashboard-update --collect /usr/local/sbin/svxlink-dashboard-update
