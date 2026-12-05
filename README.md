@@ -4,7 +4,7 @@ PHP-freies Dashboard für SVXLink auf Raspberry Pi OS mit Python/FastAPI-Backend
 
 ## Enthalten
 - Read-only-Auswertung von `svxlink.conf`
-- Logfile-Tail mit Ereignis-Feed, Heard-Liste (Zeit, Rufzeichen, TG, TG-Name) und einfacher EchoLink-Erkennung
+- Logfile-Tail mit Ereignis-Feed, Heard-Liste (Zeit, Rufzeichen, TG, TG-Name), QRZ-Verlinkung und umschaltbarer Ansicht (letzter Eintrag je exakt gleichem Rufzeichen oder vollständige Chronologie) sowie einfacher EchoLink-Erkennung
 - Talkgroup-Verzeichnis mit Admin-Import der aktuellen offiziellen Liste von `https://dashboard.fm-funknetz.de/tgdb.php`
 - Eigene Talkgroups separat gespeichert; sie bleiben bei offiziellen Updates erhalten und überschreiben bei gleicher ID den offiziellen Namen
 - Talkgroup-Auswahl erzeugt `*{Prefix}{TG}#`; Prefix in YAML konfigurierbar
@@ -238,7 +238,8 @@ stat -c '%U:%G %a %n' /opt/svxlink-dashboard
 Das Repository muss einem normalen Installationsbenutzer gehören. Ersetze `<BENUTZER>` durch diesen Benutzer:
 
 ```bash
-sudo chown -R <BENUTZER>:svxlink-dashboard /opt/svxlink-dashboard
+DASH_USER="$(stat -c '%U' /opt/svxlink-dashboard)"
+sudo chown -R "$DASH_USER":svxlink-dashboard /opt/svxlink-dashboard
 sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard
 sudo find /opt/svxlink-dashboard -type d -exec chmod g+s {} +
 ```
@@ -321,7 +322,7 @@ Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups we
 
 ## Diagnosemeldungen
 
-Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer aller Seiten. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt. Bei Problemen zusätzlich `sudo journalctl -u svxlink -n 50 --no-pager` und `sudo journalctl -t svxlink-dtmf-pty -n 20 --no-pager` prüfen.
+Die Status-API prüft, ob `svxlink.conf` gelesen werden kann, ob das konfigurierte Logfile bzw. Log-Verzeichnis erreichbar und lesbar ist und ob der automatisch ermittelte oder fest konfigurierte DTMF-PTY-Pfad vorhanden ist. Fehler und Warnungen erscheinen im Diagnosebereich im Footer der Übersichtsseite. DTMF-Schreibfehler (fehlende Schreibrechte oder nicht verfügbares PTY) werden direkt nach dem Sendeversuch angezeigt. Bei Problemen zusätzlich `sudo journalctl -u svxlink -n 50 --no-pager` und `sudo journalctl -t svxlink-dtmf-pty -n 20 --no-pager` prüfen.
 
 ## Sicherheit / bekannte Grenzen
 - Administrative Aktionen (SVXLink-Neustart, Raspberry-Pi-Neustart/Shutdown, Talkgroup-Import und Verwaltung eigener Talkgroups sowie Dashboard-Update) benötigen eine Admin-Anmeldung. Nach erfolgreicher Anmeldung wird ein signiertes HttpOnly-Cookie für 12 Stunden verwendet; das Passwort wird nicht im Browser-Speicher abgelegt. DTMF-Senden ist bewusst ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann daher DTMF-Sequenzen an SVXLink senden. Das kann je nach SVXLink-Konfiguration auch Steuerfunktionen auslösen. Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben; HTTPS wird bei Zugriff über nicht vertrauenswürdige Netze dringend empfohlen.
