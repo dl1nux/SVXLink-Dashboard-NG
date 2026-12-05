@@ -35,7 +35,14 @@ getent group "$PTY" >/dev/null || groupadd --system "$PTY"
 getent group "$SVC" >/dev/null || groupadd --system "$SVC"
 id "$SVC" >/dev/null 2>&1 || useradd --system --gid "$SVC" --home "$APP" --shell /usr/sbin/nologin "$SVC"
 usermod -aG "$PTY" "$SVC"
-install -d -o "$USER" -g "$SVC" -m 2750 "$APP"
+if [[ ! -e "$APP" ]]; then
+ install -d -o "$USER" -g "$SVC" -m 2750 "$APP"
+elif [[ ! -d "$APP" ]]; then
+ fail "$APP existiert, ist aber kein Verzeichnis."
+elif [[ -z "$(find "$APP" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+ chown "$USER":"$SVC" "$APP"
+ chmod 2750 "$APP"
+fi
 install -d -o root -g "$SVC" -m 0750 "$ETC"
 install -d -o "$SVC" -g "$SVC" -m 0750 "$DATA"
 install -d -o root -g root -m 0700 "$BACKUPS"
