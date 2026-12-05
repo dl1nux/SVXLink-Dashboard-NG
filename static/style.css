@@ -400,3 +400,40 @@
  .content>.dtmf-footer{margin-top:0}
  .content>.site-footer{margin-top:0}
 }
+
+/* Desktop: let the grid row (sized by the sidebar) define the overview height.
+   The history panel fills the available column; only its table body scrolls. */
+@media(min-width:1001px){
+ .layout{min-height:0;align-items:stretch}
+ .content{height:auto;min-height:0;align-self:stretch}
+ .heard-panel{
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  min-height:0;
+ }
+ .heard-panel .table-wrap{
+  flex:1 1 0;
+  height:0;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:auto;
+ }
+ .content>.dtmf-footer,.content>.site-footer{margin-top:0}
+}
+/* Mobile: split the timestamp at its natural space rather than colliding with callsign. */
+@media(max-width:600px){
+ .heard-panel table{table-layout:fixed;width:100%;min-width:0}
+ .heard-panel th:nth-child(1),.heard-panel td:nth-child(1){
+  width:112px;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+  font-size:10px;
+  line-height:1.25;
+ }
+ .heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:76px;overflow-wrap:anywhere}
+ .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:76px;white-space:nowrap}
+ .heard-panel th:nth-child(4),.heard-panel td:nth-child(4){width:auto}
+}
