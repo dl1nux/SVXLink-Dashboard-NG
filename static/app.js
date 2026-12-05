@@ -81,7 +81,7 @@ function draw(d){
  setTalkgroupValue("tg-default",v.tg_default||"–");
  setTalkgroupValue("tg-monitor",v.tg_monitor||"–");
  setTalkgroupValue("tg-active",v.tg_active||d.current_tg||"–");
- const rep=$("repeater");if(rep){rep.textContent=v.repeater||"Status nicht erkannt";rep.classList.toggle("off",!v.repeater||/unknown|unbekannt|stopped|idle/i.test(v.repeater))}
+ const rep=$("repeater");if(rep){const repeaterStatus=String(v.repeater||"");const transmitting=/^TX$/i.test(repeaterStatus.trim())||/\bTX\s+ON\b|TRANSMITTER\s+ON|TX START|TRANSMITTING/i.test(repeaterStatus);rep.textContent=repeaterStatus||"Status nicht erkannt";rep.classList.toggle("tx",transmitting);rep.classList.toggle("off",!repeaterStatus||/unknown|unbekannt|stopped|idle/i.test(repeaterStatus))}
  const ref=$("reflector");if(ref){ref.textContent=v.reflector||"Status nicht erkannt";ref.classList.toggle("off",!/connected|verbunden/i.test(v.reflector||""))}
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
  if($("echo-users")){
