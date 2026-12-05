@@ -274,3 +274,23 @@
 
 /* Overview quick buttons: immediately below the heard panel, never pinned to page bottom. */
 @media(min-width:1001px){.content>.dtmf-footer{margin-top:0}}
+
+
+/* Talkgroup-Status: never split a TG token (including trailing + / ++). */
+.tg-state .tg-line strong{
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+  hyphens:none;
+}
+
+/* On narrow screens put the main navigation above the information sidebar. */
+@media(max-width:1000px){
+  .layout{
+    display:flex;
+    flex-direction:column;
+  }
+  .content{display:contents}
+  .nav{order:-2;width:100%;margin-bottom:2px}
+  .sidebar{order:-1;width:100%}
+}
