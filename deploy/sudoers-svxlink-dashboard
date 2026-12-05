@@ -1,0 +1,4 @@
+# Vor Verwendung Service-Namen prüfen; mit visudo -cf validieren.
+svxlink-dashboard ALL=(root) NOPASSWD: /bin/systemctl restart svxlink
+svxlink-dashboard ALL=(root) NOPASSWD: /sbin/reboot
+svxlink-dashboard ALL=(root) NOPASSWD: /sbin/shutdown -h now
