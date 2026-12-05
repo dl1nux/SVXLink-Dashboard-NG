@@ -155,7 +155,7 @@ Dashboard: http://$SERVER/  (oder http://<IP-des-Raspberry-Pi>/)
 Admin:     http://$SERVER/admin
 
 DTMF: Im aktiven Logic-Abschnitt von /etc/svxlink/svxlink.conf setzen:
-DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
 Danach SVXLink neu starten: sudo systemctl restart svxlink
 
 Konfiguration/Zugangsdaten: $ETC
