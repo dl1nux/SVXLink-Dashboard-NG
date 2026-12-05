@@ -222,6 +222,24 @@ Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfer
 
 Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout ersetzen. Nach Updates mit geänderten Abhängigkeiten (z. B. `requirements.txt`) zusätzlich die dokumentierten Installationsschritte für Python-Pakete ausführen.
 
+### Dashboard-Update per Admin-Oberfläche
+
+Der Update-Button in der Administration verwendet ein fest installiertes, root-eigenes Skript. Git wird ausschließlich im fest vorgegebenen Dashboard-Repository als dessen Eigentümer ausgeführt. Das Skript akzeptiert nur den Branch `main`, prüft die Git-Remote-Adresse und bricht bei lokalen oder nicht versionierten Änderungen sowie bei Branch-Abweichungen ab. Es überschreibt keine lokalen Änderungen. Wenn sich `requirements.txt` ändert, aktualisiert es die Pakete in der vorhandenen virtuellen Umgebung und startet anschließend den Dashboard-Dienst neu.
+
+Einmalig nach dem Klonen bzw. bei einer bestehenden Installation ausführen:
+
+```bash
+cd /opt/svxlink-dashboard
+sudo install -o root -g root -m 0755 deploy/svxlink-dashboard-update /usr/local/sbin/svxlink-dashboard-update
+sudo visudo -cf deploy/sudoers-svxlink-dashboard
+sudo install -o root -g root -m 0440 deploy/sudoers-svxlink-dashboard /etc/sudoers.d/svxlink-dashboard
+sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
+```
+
+Die sudoers-Datei erlaubt dem Backend-Benutzer nur den Aufruf dieses fest installierten Update-Skripts zusätzlich zu den bereits dokumentierten Systemaktionen. Das Skript ist root-eigen und nicht durch den Webdienst beschreibbar. Es verändert keine Dateien unter `/etc/svxlink-dashboard/` oder `/var/lib/svxlink-dashboard/`; Konfiguration, Zugangsdaten und Talkgroup-Daten bleiben erhalten.
+
+Danach erscheint im Adminbereich **„Dashboard aktualisieren“**. Der Status wird dort angezeigt. Bei lokalen Änderungen, einem unerwarteten Git-Branch oder einer abweichenden Remote-Adresse wird das Update sicherheitshalber abgebrochen. Bei Fehlern helfen `sudo journalctl -u svxlink-dashboard -n 100 --no-pager` und `sudo journalctl -t svxlink-dashboard-update -n 50 --no-pager`.
+
 ### Installation vollständig abschließen
 Vor dem ersten Start die Leserechte auf `/etc/svxlink/svxlink.conf` und das konfigurierte Logfile prüfen. Für die DTMF-Control-PTY die oben beschriebene Einrichtung verwenden; sie setzt die erforderlichen Gruppenrechte bei jedem SVXLink-Start neu. Nicht pauschal Apache oder `www-data` Zugriff geben.
 
