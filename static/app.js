@@ -37,10 +37,10 @@ function draw(d){
  if($("updated"))$("updated").textContent="Aktualisiert "+new Date().toLocaleTimeString();
  showDiagnostics(d.diagnostics);
 }
-const footerForm=$("footer-dtmf-form");
-if(footerForm)footerForm.addEventListener("submit",async e=>{
- e.preventDefault();const input=$("footer-dtmf-code"),button=footerForm.querySelector("button");
- try{button.disabled=true;await dashboardSendDtmf(input.value);input.value="";input.placeholder="DTMF-Kommando gesendet";}catch(err){const box=$("system-diagnostics");if(box){box.hidden=false;box.innerHTML='<div class="diagnostic error">'+esc(err.message)+'</div>'}}finally{button.disabled=false}
+const sidebarDtmfForm=$("sidebar-dtmf-form");
+if(sidebarDtmfForm)sidebarDtmfForm.addEventListener("submit",async e=>{
+ e.preventDefault();const input=$("sidebar-dtmf-code"),button=sidebarDtmfForm.querySelector("button");
+ try{button.disabled=true;await dashboardSendDtmf(input.value);input.value="";input.placeholder="Gesendet";}catch(err){const box=$("system-diagnostics");if(box){box.hidden=false;box.innerHTML='<div class="diagnostic error">'+esc(err.message)+'</div>'}}finally{button.disabled=false}
 });
 async function refresh(){try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("Status-API antwortet mit HTTP "+r.status);draw(await r.json())}catch(e){if($("callsign"))$("callsign").textContent="Backend nicht erreichbar";showDiagnostics([{level:"error",source:"Dashboard",message:e.message}])}}
 refresh();setInterval(refresh,3000);
