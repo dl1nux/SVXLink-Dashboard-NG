@@ -475,3 +475,16 @@
 
 /* Compact source marker for EchoLink heard entries */
 .heard-source-badge{display:inline-block;margin-left:5px;padding:1px 4px;border-radius:3px;background:#dcecff;color:#164b82;border:1px solid #a9c9ed;font-size:9px;font-weight:bold;white-space:nowrap;vertical-align:1px}
+
+
+/* Administration: DTMF quick-button editor */
+.quick-buttons-admin{margin-bottom:18px}
+.quick-buttons-editor{display:grid;gap:10px;margin:12px 0}
+.quick-button-edit-row{display:flex;align-items:end;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border,#d8dee8);border-radius:8px;background:var(--panel,#fff)}
+.quick-button-edit-fields{display:grid;grid-template-columns:minmax(130px,1.2fr) minmax(150px,1fr) 100px 100px;gap:10px;flex:1;min-width:0}
+.quick-button-edit-fields label{display:grid;gap:5px;font-size:.85rem;font-weight:600}
+.quick-button-edit-fields input{width:100%;min-width:0;box-sizing:border-box}
+.quick-button-edit-fields input[type=color]{height:38px;padding:3px}
+.quick-button-edit-actions{display:flex;gap:6px;flex-wrap:wrap}
+.quick-button-edit-actions button{min-width:38px}
+@media(max-width:700px){.quick-button-edit-row{display:block}.quick-button-edit-fields{grid-template-columns:1fr 1fr}.quick-button-edit-actions{margin-top:10px}}
