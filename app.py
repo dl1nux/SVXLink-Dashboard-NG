@@ -1,112 +1,360 @@
 from __future__ import annotations
-import os, re, json, secrets, subprocess
-from pathlib import Path
+
+import html
+import json
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
-import psutil, yaml
-from fastapi import FastAPI, Depends, HTTPException
+
+import psutil
+import yaml
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-ROOT=Path(__file__).resolve().parent
-CONFIG=Path(os.getenv("SVXLINK_DASH_CONFIG","/etc/svxlink-dashboard/config.yaml"))
-auth=HTTPBasic()
-app=FastAPI(title="SVXLink Dashboard NG",docs_url=None,redoc_url=None)
-app.mount("/static",StaticFiles(directory=ROOT/"static"),name="static")
-events=deque(maxlen=200); heard=deque(maxlen=200); stations=set(); current_tg=""
-cursor=None
+ROOT = Path(__file__).resolve().parent
+CONFIG = Path(os.getenv("SVXLINK_DASH_CONFIG", "/etc/svxlink-dashboard/config.yaml"))
+OFFICIAL_URL = "https://dashboard.fm-funknetz.de/tgdb.php"
+DEFAULT_TGS = ROOT / "data" / "talkgroups.json"
+auth = HTTPBasic()
+app = FastAPI(title="SVXLink Dashboard NG", docs_url=None, redoc_url=None)
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+events = deque(maxlen=200)
+heard = deque(maxlen=200)
+stations: set[str] = set()
+current_tg = ""
+cursor = None
 
-def config():
-    p=CONFIG if CONFIG.exists() else ROOT/"config.example.yaml"
-    return yaml.safe_load(p.read_text()) or {}
-def require_admin(c:HTTPBasicCredentials=Depends(auth)):
-    u=os.getenv("DASHBOARD_ADMIN_USER",""); p=os.getenv("DASHBOARD_ADMIN_PASSWORD","")
-    if not u or not p or not (secrets.compare_digest(c.username,u) and secrets.compare_digest(c.password,p)):
-        raise HTTPException(401,"Anmeldung erforderlich",headers={"WWW-Authenticate":"Basic"})
+
+def config() -> dict[str, Any]:
+    p = CONFIG if CONFIG.exists() else ROOT / "config.example.yaml"
+    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+
+
+def require_admin(c: HTTPBasicCredentials = Depends(auth)):
+    u = os.getenv("DASHBOARD_ADMIN_USER", "")
+    p = os.getenv("DASHBOARD_ADMIN_PASSWORD", "")
+    if not u or not p or not (
+        secrets.compare_digest(c.username, u) and secrets.compare_digest(c.password, p)
+    ):
+        raise HTTPException(401, "Anmeldung erforderlich",
+                            headers={"WWW-Authenticate": "Basic"})
     return c.username
-def tgs():
-    try:return json.loads((ROOT/"data/talkgroups.json").read_text())
-    except Exception:return {}
-def read_conf():
-    p=Path(config().get("svxlink",{}).get("config_file","/etc/svxlink/svxlink.conf"))
-    out={"sections":{},"callsign":""}; section=None
-    if not p.is_file():return {**out,"error":f"Nicht gefunden: {p}"}
-    for raw in p.read_text(errors="replace").splitlines():
-        s=raw.strip()
-        if not s or s.startswith(("#",";")):continue
-        m=re.match(r"^\[([^]]+)\]$",s)
-        if m:section=m.group(1);out["sections"][section]={};continue
-        if section and "=" in s:
-            k,v=s.split("=",1);out["sections"][section][k.strip()]=v.strip()
-    for vals in out["sections"].values():
-        if vals.get("CALLSIGN") and not out["callsign"]:out["callsign"]=vals["CALLSIGN"]
-    return out
-def sysinfo():
-    try:model=Path("/proc/device-tree/model").read_text(errors="ignore").replace("\0","").strip()
-    except OSError:model="Unbekannt"
+
+
+def tg_paths() -> tuple[Path, Path, Path]:
+    opts = config().get("talkgroups", {})
+    state = Path(opts.get("state_dir", "/var/lib/svxlink-dashboard"))
+    return (
+        Path(opts.get("official_file", state / "talkgroups_official.json")),
+        Path(opts.get("custom_file", state / "talkgroups_custom.json")),
+        Path(opts.get("metadata_file", state / "talkgroups_metadata.json")),
+    )
+
+
+def read_json(path: Path, default: Any) -> Any:
     try:
-        osr=dict(x.split("=",1) for x in Path("/etc/os-release").read_text().splitlines() if "=" in x)
-        osname=osr.get("PRETTY_NAME","Linux").strip('"')
-    except OSError:osname="Linux"
-    m=psutil.virtual_memory()
-    return {"cpu":psutil.cpu_percent(),"ram":m.percent,"model":model,"os":osname,"arch":os.uname().machine}
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return default
+
+
+def write_json_atomic(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(value, f, ensure_ascii=False, indent=2, sort_keys=True)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def normalise_tgs(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict):
+        return {}
+    result = {}
+    for key, name in value.items():
+        tg = str(key).strip()
+        label = str(name).strip()
+        if re.fullmatch(r"\d{1,8}", tg) and label and len(label) <= 120:
+            result[tg] = label
+    return result
+
+
+def talkgroup_sources() -> tuple[dict[str, str], dict[str, str], dict[str, Any]]:
+    official_path, custom_path, meta_path = tg_paths()
+    official = normalise_tgs(read_json(official_path, read_json(DEFAULT_TGS, {})))
+    custom = normalise_tgs(read_json(custom_path, {}))
+    metadata = read_json(meta_path, {})
+    return official, custom, metadata
+
+
+def tgs() -> dict[str, str]:
+    official, custom, _ = talkgroup_sources()
+    return {**official, **custom}
+
+
+def parse_php_talkgroups(source: str) -> dict[str, str]:
+    """Extract numeric TG => label pairs from common PHP array syntaxes."""
+    found: dict[str, str] = {}
+    quoted = r"""(['"])(.*?)\1"""
+    # Common form: '123' => 'Talkgroup name'
+    pair_re = re.compile(
+        r"""(['"])(\d{1,8})\1\s*=>\s*(['"])((?:\\.|(?!\3).)*)\3""",
+        re.DOTALL,
+    )
+    for match in pair_re.finditer(source):
+        tg, raw_name = match.group(2), match.group(4)
+        name = php_unescape(raw_name)
+        if name:
+            found[tg] = name
+    # Alternative form: $tgdb[123] = 'Talkgroup name';
+    assign_re = re.compile(
+        r"""\[\s*(['"]?)(\d{1,8})\1\s*\]\s*=\s*(['"])((?:\\.|(?!\3).)*)\3\s*;""",
+        re.DOTALL,
+    )
+    for match in assign_re.finditer(source):
+        name = php_unescape(match.group(4))
+        if name:
+            found[match.group(2)] = name
+    return normalise_tgs({k: html.unescape(v) for k, v in found.items()})
+
+
+def php_unescape(value: str) -> str:
+    return (value.replace(r"\'", "'").replace(r'\"', '"')
+            .replace(r"\\", "\\").replace(r"\n", " ").replace(r"\r", " ")
+            .strip())
+
+
+def read_conf():
+    p = Path(config().get("svxlink", {}).get("config_file", "/etc/svxlink/svxlink.conf"))
+    out = {"sections": {}, "callsign": ""}
+    section = None
+    if not p.is_file():
+        return {**out, "error": f"Nicht gefunden: {p}"}
+    for raw in p.read_text(errors="replace").splitlines():
+        s = raw.strip()
+        if not s or s.startswith(("#", ";")):
+            continue
+        m = re.match(r"^\[([^]]+)\]$", s)
+        if m:
+            section = m.group(1)
+            out["sections"][section] = {}
+            continue
+        if section and "=" in s:
+            k, v = s.split("=", 1)
+            out["sections"][section][k.strip()] = v.strip()
+    for vals in out["sections"].values():
+        if vals.get("CALLSIGN") and not out["callsign"]:
+            out["callsign"] = vals["CALLSIGN"]
+    return out
+
+
+def sysinfo():
+    try:
+        model = Path("/proc/device-tree/model").read_text(errors="ignore").replace("\0", "").strip()
+    except OSError:
+        model = "Unbekannt"
+    try:
+        osr = dict(x.split("=", 1) for x in Path("/etc/os-release").read_text().splitlines() if "=" in x)
+        osname = osr.get("PRETTY_NAME", "Linux").strip('"')
+    except OSError:
+        osname = "Linux"
+    mem = psutil.virtual_memory()
+    return {"cpu": psutil.cpu_percent(), "ram": mem.percent, "model": model,
+            "os": osname, "arch": os.uname().machine}
+
+
 def logfile():
-    p=Path(config().get("svxlink",{}).get("log_file","/var/log/svxlink"))
-    if p.is_file():return p
+    p = Path(config().get("svxlink", {}).get("log_file", "/var/log/svxlink"))
+    if p.is_file():
+        return p
     if p.is_dir():
-        fs=[x for x in p.iterdir() if x.is_file()]
-        return max(fs,key=lambda x:x.stat().st_mtime) if fs else None
+        files = [x for x in p.iterdir() if x.is_file()]
+        return max(files, key=lambda x: x.stat().st_mtime) if files else None
     return None
+
+
 def parse(line):
     global current_tg
-    stamp=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
-    m=re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d|\d\d:\d\d:\d\d)",line)
-    if m:stamp=m.group(1)
-    mt=re.search(r"(?:talkgroup|\bTG)(?:\s*(?:ID)?\s*[:=]?\s*)(\d{1,8})",line,re.I)
-    if mt:current_tg=mt.group(1)
-    up=line.upper()
-    if any(w in up for w in ("TALKGROUP","CONNECT","DISCONNECT","ECHOLINK","DTMF","SQUELCH","ACTIVAT","DEACTIVAT")):
-        events.appendleft({"time":stamp,"message":line.strip()[-300:]})
-    cm=re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b",up)
-    if cm and any(w in up for w in ("HEARD","QSO","CALLSIGN","CALL SIGN","ECHOLINK")):
-        heard.appendleft({"time":stamp,"callsign":cm.group(1),"tg":current_tg,"tg_name":tgs().get(current_tg,"")})
+    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    m = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d|\d\d:\d\d:\d\d)", line)
+    if m:
+        stamp = m.group(1)
+    mt = re.search(r"(?:talkgroup|\bTG)(?:\s*(?:ID)?\s*[:=]?\s*)(\d{1,8})", line, re.I)
+    if mt:
+        current_tg = mt.group(1)
+    up = line.upper()
+    if any(w in up for w in ("TALKGROUP", "CONNECT", "DISCONNECT", "ECHOLINK", "DTMF", "SQUELCH", "ACTIVAT", "DEACTIVAT")):
+        events.appendleft({"time": stamp, "message": line.strip()[-300:]})
+    cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
+    if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN", "ECHOLINK")):
+        heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
+                          "tg_name": tgs().get(current_tg, "")})
     if "ECHOLINK" in up and cm:
-        if any(w in up for w in ("DISCONNECT","LEFT","LOGOUT")):stations.discard(cm.group(1))
-        elif any(w in up for w in ("CONNECT","LOGIN","LOGGED IN")):stations.add(cm.group(1))
+        if any(w in up for w in ("DISCONNECT", "LEFT", "LOGOUT")):
+            stations.discard(cm.group(1))
+        elif any(w in up for w in ("CONNECT", "LOGIN", "LOGGED IN")):
+            stations.add(cm.group(1))
+
+
 def poll():
     global cursor
-    p=logfile()
-    if not p:return
+    p = logfile()
+    if not p:
+        return
     try:
-        st=p.stat(); ident=(str(p),st.st_ino)
-        if not cursor or cursor[:2]!=ident or st.st_size<cursor[2]:cursor=(*ident,0)
+        st = p.stat()
+        ident = (str(p), st.st_ino)
+        if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
+            cursor = (*ident, 0)
         with p.open(errors="replace") as f:
             f.seek(cursor[2])
-            for line in f:parse(line)
-            cursor=(*ident,f.tell())
-    except OSError:pass
+            for line in f:
+                parse(line)
+            cursor = (*ident, f.tell())
+    except OSError:
+        pass
+
+
 @app.get("/")
-def index():return FileResponse(ROOT/"static/index.html")
+def index():
+    return FileResponse(ROOT / "static/index.html")
+
+
 @app.get("/api/status")
 def status():
-    poll(); c=config(); r=c.get("refresh",{})
-    return {"config":read_conf(),"events":list(events)[:r.get("event_limit",80)],"heard":list(heard)[:r.get("heard_limit",40)],"talkgroups":tgs(),"current_tg":current_tg,"echolink":{"connected":bool(stations),"stations":sorted(stations)},"system":sysinfo(),"dtmf":c.get("dtmf",{}),"service":c.get("svxlink",{}).get("service_name","svxlink")}
-@app.post("/api/dtmf")
-def dtmf(body:dict[str,str],_:str=Depends(require_admin)):
-    code=body.get("code","")
-    if not re.fullmatch(r"[0-9A-D*#]{1,48}",code,re.I):raise HTTPException(400,"Ungültige DTMF-Sequenz")
-    p=Path(config().get("dtmf",{}).get("control_pty","/dev/shm/simplex_dtmf_ctrl"))
+    poll()
+    c = config()
+    r = c.get("refresh", {})
+    official, custom, meta = talkgroup_sources()
+    return {
+        "config": read_conf(),
+        "events": list(events)[:r.get("event_limit", 80)],
+        "heard": list(heard)[:r.get("heard_limit", 40)],
+        "talkgroups": {**official, **custom},
+        "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
+                              "last_import": meta.get("last_import")},
+        "current_tg": current_tg,
+        "echolink": {"connected": bool(stations), "stations": sorted(stations)},
+        "system": sysinfo(), "dtmf": c.get("dtmf", {}),
+        "service": c.get("svxlink", {}).get("service_name", "svxlink"),
+    }
+
+
+@app.get("/api/admin/talkgroups")
+def admin_talkgroups(_: str = Depends(require_admin)):
+    official, custom, meta = talkgroup_sources()
+    return {"official": official, "custom": custom, "last_import": meta.get("last_import"),
+            "source_url": OFFICIAL_URL}
+
+
+@app.post("/api/admin/talkgroups/import")
+def import_talkgroups(_: str = Depends(require_admin)):
+    request = urllib.request.Request(
+        OFFICIAL_URL,
+        headers={"User-Agent": "SVXLink-Dashboard-NG/1.0", "Accept": "text/plain,text/html,*/*"},
+    )
     try:
-        with p.open("w") as f:f.write(code);f.flush()
-    except OSError as e:raise HTTPException(503,f"PTY nicht verfügbar: {e}")
-    return {"ok":True}
+        with urllib.request.urlopen(request, timeout=20) as response:
+            if response.status != 200:
+                raise HTTPException(502, f"Talkgroup-Quelle antwortete mit HTTP {response.status}")
+            raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise HTTPException(502, "Talkgroup-Datei ist unerwartet groß (über 1 MiB)")
+        source = raw.decode("utf-8-sig", errors="replace")
+        imported = parse_php_talkgroups(source)
+        if not imported:
+            raise HTTPException(502, "Keine Talkgroups im PHP-Format erkannt; vorhandene Liste blieb unverändert")
+        official_path, _, meta_path = tg_paths()
+        write_json_atomic(official_path, imported)
+        meta = {"last_import": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "source_url": OFFICIAL_URL, "count": len(imported)}
+        write_json_atomic(meta_path, meta)
+        return {"ok": True, "count": len(imported), "last_import": meta["last_import"]}
+    except HTTPException:
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(502, f"Download der offiziellen Liste fehlgeschlagen: {exc}") from exc
+
+
+@app.post("/api/admin/talkgroups/custom")
+def add_custom_talkgroup(body: dict[str, str], _: str = Depends(require_admin)):
+    tg = str(body.get("id", "")).strip()
+    name = str(body.get("name", "")).strip()
+    if not re.fullmatch(r"\d{1,8}", tg):
+        raise HTTPException(400, "Talkgroup-ID muss aus 1 bis 8 Ziffern bestehen")
+    if not name or len(name) > 120:
+        raise HTTPException(400, "Name muss zwischen 1 und 120 Zeichen lang sein")
+    official_path, custom_path, _ = tg_paths()
+    custom = normalise_tgs(read_json(custom_path, {}))
+    custom[tg] = name
+    write_json_atomic(custom_path, custom)
+    return {"ok": True, "id": tg, "name": name, "overrides_official": tg in normalise_tgs(read_json(official_path, read_json(DEFAULT_TGS, {})))}
+
+
+@app.delete("/api/admin/talkgroups/custom/{tg}")
+def delete_custom_talkgroup(tg: str, _: str = Depends(require_admin)):
+    if not re.fullmatch(r"\d{1,8}", tg):
+        raise HTTPException(400, "Ungültige Talkgroup-ID")
+    _, custom_path, _ = tg_paths()
+    custom = normalise_tgs(read_json(custom_path, {}))
+    if tg not in custom:
+        raise HTTPException(404, "Manuelle Talkgroup nicht gefunden")
+    del custom[tg]
+    write_json_atomic(custom_path, custom)
+    return {"ok": True}
+
+
+@app.post("/api/dtmf")
+def dtmf(body: dict[str, str], _: str = Depends(require_admin)):
+    code = body.get("code", "")
+    if not re.fullmatch(r"[0-9A-D*#]{1,48}", code, re.I):
+        raise HTTPException(400, "Ungültige DTMF-Sequenz")
+    p = Path(config().get("dtmf", {}).get("control_pty", "/dev/shm/simplex_dtmf_ctrl"))
+    try:
+        with p.open("w") as f:
+            f.write(code)
+            f.flush()
+    except OSError as exc:
+        raise HTTPException(503, f"PTY nicht verfügbar: {exc}") from exc
+    return {"ok": True}
+
+
 @app.post("/api/admin/{action}")
-def action(action:str,_:str=Depends(require_admin)):
-    c=config(); opts=c.get("system_actions",{}); svc=c.get("svxlink",{}).get("service_name","svxlink")
-    cmds={"restart-svxlink":(opts.get("restart_svxlink",True),["sudo","-n","/bin/systemctl","restart",svc]),"reboot":(opts.get("reboot",True),["sudo","-n","/sbin/reboot"]),"shutdown":(opts.get("shutdown",True),["sudo","-n","/sbin/shutdown","-h","now"])}
-    if action not in cmds or not cmds[action][0]:raise HTTPException(404,"Aktion nicht verfügbar")
-    try:subprocess.Popen(cmds[action][1],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    except OSError as e:raise HTTPException(503,str(e))
-    return {"ok":True}
+def action(action: str, _: str = Depends(require_admin)):
+    c = config()
+    opts = c.get("system_actions", {})
+    svc = c.get("svxlink", {}).get("service_name", "svxlink")
+    if not re.fullmatch(r"[A-Za-z0-9_.@-]{1,64}", svc):
+        raise HTTPException(400, "Ungültiger systemd-Service-Name in config.yaml")
+    cmds = {
+        "restart-svxlink": (opts.get("restart_svxlink", True), ["sudo", "-n", "/bin/systemctl", "restart", svc]),
+        "reboot": (opts.get("reboot", True), ["sudo", "-n", "/sbin/reboot"]),
+        "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
+    }
+    if action not in cmds or not cmds[action][0]:
+        raise HTTPException(404, "Aktion nicht verfügbar")
+    try:
+        subprocess.Popen(cmds[action][1], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return {"ok": True}
