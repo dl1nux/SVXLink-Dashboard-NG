@@ -21,19 +21,19 @@ sudo apt update
 sudo apt install -y git python3 python3-venv python3-pip apache2
 sudo a2enmod proxy proxy_http headers
 sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
-sudo install -d -o svxlink-dashboard -g svxlink-dashboard /opt/svxlink-dashboard
+sudo install -d -o pi -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
 sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
 
 Projektdateien nach `/opt/svxlink-dashboard` kopieren (beispielsweise per `git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard`). Falls das Verzeichnis bereits durch `install -d` angelegt wurde, zuerst klonen mit:
 ```bash
-sudo -u pi git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard
+git clone https://github.com/dl1nux/SVXLink-Dashboard-NG.git /opt/svxlink-dashboard
 ```
 Danach:
 ```bash
-sudo python3 -m venv /opt/svxlink-dashboard/venv
-sudo /opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
+python3 -m venv /opt/svxlink-dashboard/venv
+/opt/svxlink-dashboard/venv/bin/pip install -r /opt/svxlink-dashboard/requirements.txt
 sudo cp config.example.yaml /etc/svxlink-dashboard/config.yaml
 sudo chown root:svxlink-dashboard /etc/svxlink-dashboard/config.yaml
 sudo chmod 640 /etc/svxlink-dashboard/config.yaml
@@ -124,7 +124,7 @@ sudo systemctl restart svxlink-dashboard
 
 Falls Git meldet, dass `.git/FETCH_HEAD` nicht geschrieben werden kann, stimmen die Eigentümer-/Schreibrechte des Repositorys noch nicht. Den oben gezeigten `chown`- und `chmod`-Block erneut ausführen. Nicht `sudo git pull` verwenden: `root` hat eine separate Git-Konfiguration und benötigt eine eigene `safe.directory`-Freigabe.
 
-Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfernt Ausführungsrechte von `venv/bin/uvicorn` und anderen Programmen und führt zum systemd-Fehler `203/EXEC`. Der oben verwendete Modus `u+rwX,g+rX` erhält vorhandene Ausführungsrechte. Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
+Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfernt Ausführungsrechte von `venv/bin/uvicorn` und anderen Programmen und führt zum systemd-Fehler `203/EXEC`. Verwende zur Reparatur ausschließlich `sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard`; dieser Modus erhält vorhandene Ausführungsrechte. Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
 - Konfiguration und Zugangsdaten: `/etc/svxlink-dashboard/`
 - Talkgroup-Daten: `/var/lib/svxlink-dashboard/`
 
