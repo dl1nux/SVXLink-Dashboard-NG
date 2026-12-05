@@ -83,7 +83,7 @@ function draw(d){
  const rep=$("repeater");if(rep){rep.textContent=v.repeater||"Status nicht erkannt";rep.classList.toggle("off",!v.repeater||/unknown|unbekannt|stopped|idle/i.test(v.repeater))}
  const ref=$("reflector");if(ref){ref.textContent=v.reflector||"Status nicht erkannt";ref.classList.toggle("off",!/connected|verbunden/i.test(v.reflector||""))}
  const el=$("echolink");if(el){el.textContent=d.echolink?.connected?"Aktiv / verbunden":"Nicht verbunden";el.classList.toggle("off",!d.echolink?.connected)}
- if($("echo-users"))$("echo-users").textContent=(d.echolink?.stations||[]).join(", ")||"Keine User verbunden";
+ if($("echo-users"))$("echo-users").textContent=(d.echolink?.stations||[]).map(s=>typeof s==="string"?s:(s.name&&s.name!==s.callsign?s.callsign+" ("+s.name+")":s.callsign)).join(", ")||"Keine User verbunden";
  if($("system"))$("system").innerHTML=esc(s.model||"Raspberry Pi")+"<br>CPU "+esc(s.cpu)+"% · RAM "+esc(s.ram)+"%<br>"+esc(s.os||"Linux")+" · "+esc(s.arch||"");
  renderHeardList(d.heard||[]);
 
