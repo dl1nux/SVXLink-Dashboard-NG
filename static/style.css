@@ -146,3 +146,5 @@
  .dtmf-footer label{flex:1 1 100%}
  .dtmf-footer button{min-height:40px}
 }
+
+.diagnostic.info{background:#e8f2ff;border-color:#9bb8dc;color:#174b7d}
