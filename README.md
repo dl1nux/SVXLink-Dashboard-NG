@@ -80,6 +80,35 @@ sudo systemctl reload apache2
 ```
 Dashboard: `http://<raspberry-pi-ip>/`. HTTPS wird dringend empfohlen, insbesondere bei Zugriff außerhalb eines vertrauenswürdigen LAN.
 
+## Dashboard aktualisieren
+
+Das Repository wird vom Linux-Benutzer `pi` gepflegt; der Dienst läuft weiterhin getrennt als `svxlink-dashboard`. Damit Updates per Git ohne `sudo` möglich sind, müssen die Projektdateien dem Benutzer `pi` und der Gruppe `svxlink-dashboard` gehören. Die Gruppe erhält Leserechte, aber keine Schreibrechte.
+
+Bei einer bestehenden Installation einmalig ausführen:
+
+```bash
+sudo chown -R pi:svxlink-dashboard /opt/svxlink-dashboard
+sudo find /opt/svxlink-dashboard -type d -exec chmod 2750 {} \\;
+sudo find /opt/svxlink-dashboard -type f -exec chmod 640 {} \\;
+git config --global --add safe.directory /opt/svxlink-dashboard
+```
+
+Danach Updates als Benutzer `pi` und **ohne `sudo`** einspielen:
+
+```bash
+cd /opt/svxlink-dashboard
+git pull
+sudo systemctl restart svxlink-dashboard
+```
+
+Falls Git meldet, dass `.git/FETCH_HEAD` nicht geschrieben werden kann, stimmen die Eigentümer-/Schreibrechte des Repositorys noch nicht. Den oben gezeigten `chown`- und `chmod`-Block erneut ausführen. Nicht `sudo git pull` verwenden: `root` hat eine separate Git-Konfiguration und benötigt eine eigene `safe.directory`-Freigabe.
+
+Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
+- Konfiguration und Zugangsdaten: `/etc/svxlink-dashboard/`
+- Talkgroup-Daten: `/var/lib/svxlink-dashboard/`
+
+Diese Verzeichnisse bei Updates nicht löschen oder durch den Git-Checkout ersetzen. Nach Updates mit geänderten Abhängigkeiten (z. B. `requirements.txt`) zusätzlich die dokumentierten Installationsschritte für Python-Pakete ausführen.
+
 ## Konfiguration
 Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yaml`. `config.example.yaml` enthält die Standardwerte:
 - `svxlink.config_file`: Pfad zur nur lesend verwendeten `svxlink.conf`
