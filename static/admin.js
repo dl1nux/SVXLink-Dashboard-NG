@@ -63,11 +63,11 @@ const quickEditor=$("quick-buttons-editor");
 if(quickEditor)quickEditor.addEventListener("click",e=>{
  const row=e.target.closest(".quick-button-edit-row");if(!row)return;
  const index=Number(row.dataset.index);
- if(e.target.closest("[data-remove]")){quickButtons.splice(index,1);renderQuickButtonsEditor();return}
- const move=e.target.closest("[data-move]");if(move){const next=index+Number(move.dataset.move);if(next>=0&&next<quickButtons.length){[quickButtons[index],quickButtons[next]]=[quickButtons[next],quickButtons[index]];renderQuickButtonsEditor()}}
+ if(e.target.closest("[data-remove]")){quickButtons=readQuickButtonsEditor();quickButtons.splice(index,1);renderQuickButtonsEditor();return}
+ const move=e.target.closest("[data-move]");if(move){quickButtons=readQuickButtonsEditor();const next=index+Number(move.dataset.move);if(next>=0&&next<quickButtons.length){[quickButtons[index],quickButtons[next]]=[quickButtons[next],quickButtons[index]];renderQuickButtonsEditor()}}
 });
 const addQuickButton=$("quick-button-add");
-if(addQuickButton)addQuickButton.onclick=()=>{if(quickButtons.length>=30){$("quick-buttons-message").textContent="Maximal 30 Buttons möglich.";return}quickButtons.push({label:"Neuer Button",code:"",color:"#1769aa",text_color:"#ffffff"});renderQuickButtonsEditor()};
+if(addQuickButton)addQuickButton.onclick=()=>{quickButtons=readQuickButtonsEditor();if(quickButtons.length>=30){$("quick-buttons-message").textContent="Maximal 30 Buttons möglich.";return}quickButtons.push({label:"Neuer Button",code:"",color:"#1769aa",text_color:"#ffffff"});renderQuickButtonsEditor()};
 const saveQuickButtons=$("quick-buttons-save");
 if(saveQuickButtons)saveQuickButtons.onclick=async()=>{
  const buttons=readQuickButtonsEditor();
