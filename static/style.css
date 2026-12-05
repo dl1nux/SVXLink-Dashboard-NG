@@ -156,3 +156,14 @@
 @media(max-width:1000px){
  .sidebar-dtmf form{max-width:100%}
 }
+
+/* Explicit admin login dialog: always show both username and password fields */
+.admin-login-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.48)}
+.admin-login-overlay[hidden]{display:none}
+.admin-login-card{width:min(360px,100%);display:flex;flex-direction:column;gap:8px;padding:20px;background:#f4f4f4;border:1px solid #888;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.admin-login-card h2{margin:0 0 6px;text-align:center;color:#111;font-size:18px}
+.admin-login-card label{font-size:13px;font-weight:bold}
+.admin-login-card input{width:100%;min-width:0;padding:9px;border:1px solid #999;border-radius:3px;background:#fff;font-size:16px}
+.admin-login-actions{display:flex;gap:8px;margin-top:8px}
+.admin-login-actions button{flex:1;min-height:40px}
+.admin-login-error{color:#a00000;font-size:12px}
