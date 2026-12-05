@@ -300,3 +300,28 @@
 .tg-state .tg-status-token{display:inline-block;white-space:nowrap;word-break:keep-all}
 @media(min-width:1001px){.heard-panel{min-height:460px}}
 @media(max-width:1000px){.heard-panel{min-height:0}}
+
+/* Heard-list column sizing: compact timestamp, more room for talkgroup name. */
+.heard-panel table{table-layout:fixed;width:100%}
+.heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:142px;white-space:nowrap}
+.heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:112px}
+.heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:68px}
+.heard-panel th:nth-child(4),.heard-panel td:nth-child(4){width:auto}
+.heard-panel td:nth-child(4){overflow-wrap:anywhere}
+.site-footer{
+ margin-top:auto;
+ padding:9px 10px;
+ border-top:1px solid #aaa;
+ color:#666;
+ font-size:10px;
+ line-height:1.55;
+ text-align:center;
+}
+.site-footer a{color:#064fa5;text-decoration:underline;font-weight:bold}
+.site-footer span{display:block}
+@media(max-width:600px){
+ .heard-panel th:nth-child(1),.heard-panel td:nth-child(1){width:132px}
+ .heard-panel th:nth-child(2),.heard-panel td:nth-child(2){width:95px}
+ .heard-panel th:nth-child(3),.heard-panel td:nth-child(3){width:55px}
+ .site-footer{padding:8px 5px}
+}
