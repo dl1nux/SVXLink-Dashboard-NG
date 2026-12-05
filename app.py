@@ -413,12 +413,14 @@ def parse(line):
                 next(iter(stations)) if len(stations) == 1 else ""
             )
             if speaker:
+                active_echo_station = speaker
                 heard.appendleft({
                     "time": stamp, "callsign": speaker, "tg": "",
                     "tg_name": "", "source": "EchoLink",
                 })
         elif re.search(r"TRANSMITTER\\s+OFF\\b|TX\\s+OFF\\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
+            active_echo_station = ""
 
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
         if any(w in up for w in ("DISCONNECT", "CONNECTION LOST", "NOT CONNECTED")):
