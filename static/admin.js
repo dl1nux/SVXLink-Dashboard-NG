@@ -48,6 +48,12 @@ async function load(){
   const d=await req("/api/admin/talkgroups");
   $("custom-list").innerHTML=Object.entries(d.custom).sort((a,b)=>Number(a[0])-Number(b[0])).map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+(d.official[id]?' <small>(überschreibt offiziell)</small>':'')+'</span><button class="danger" data-delete="'+esc(id)+'">Löschen</button></div>').join("")||'<div class="data-row">Keine eigenen Einträge</div>';
   $("import-msg").textContent="Letzter Import: "+(d.last_import?new Date(d.last_import).toLocaleString():"noch keiner");
+  try{
+   const pty=await req("/api/admin/pty");
+   $("admin-pty-info").textContent=pty.error||("Verwendeter PTY-Pfad: "+(pty.path||"nicht erkannt")+" ("+(pty.source||"unbekannte Quelle")+")"+(pty.writable?" · Schreibzugriff vorhanden":" · kein Schreibzugriff"));
+   $("admin-pty-info").className="notice"+(pty.error||!pty.writable?" error":" success");
+  }catch(e){$("admin-pty-info").textContent=e.message;$("admin-pty-info").className="notice error"}
+
  }catch(e){$("import-msg").textContent=e.message}
 }
 $("import").onclick=async()=>{
