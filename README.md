@@ -81,6 +81,8 @@ Danach SVXLink neu starten:
 sudo systemctl restart svxlink
 ~~~
 
+Falls in /etc/svxlink-dashboard/config.yaml unter dtmf.control_pty statt auto ein fester alter Pfad eingetragen ist, diesen ebenfalls auf /run/svxlink-dtmf/dtmf_ctrl ändern oder wieder auto setzen. Bei auto übernimmt das Dashboard den Pfad aus DTMF_CTRL_PTY in der SVXLink-Konfiguration.
+
 Der aktualisierte Cleanup-Helfer entfernt beim SVXLink-Start einen verbliebenen alten Link automatisch, sofern er wie erwartet auf ein PTY unter /dev/pts/ zeigt. Die übrigen PTY-Rechte und Gruppen bleiben unverändert. Kontrolle:
 
 ~~~bash
