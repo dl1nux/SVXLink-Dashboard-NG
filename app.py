@@ -117,11 +117,11 @@ def parse_php_talkgroups(source: str) -> dict[str, str]:
     quoted = r"""(['"])(.*?)\1"""
     # Common form: '123' => 'Talkgroup name'
     pair_re = re.compile(
-        r"""(['"])(\d{1,8})\1\s*=>\s*(['"])((?:\\.|(?!\3).)*)\3""",
+        r"""(?:(['"])(\d{1,8})\1|(\d{1,8}))\s*=>\s*(['"])((?:\\.|(?!\4).)*)\4""",
         re.DOTALL,
     )
     for match in pair_re.finditer(source):
-        tg, raw_name = match.group(2), match.group(4)
+        tg, raw_name = match.group(2) or match.group(3), match.group(5)
         name = php_unescape(raw_name)
         if name:
             found[tg] = name
