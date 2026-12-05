@@ -366,31 +366,74 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 def parse(line):
     global current_tg
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
-    m = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d|\d\d:\d\d:\d\d)", line)
-    if m:
-        stamp = m.group(1)
-    mt = re.search(r"(?:talkgroup|\bTG)(?:\s*(?:ID)?\s*[:=]?\s*)(\d{1,8})", line, re.I)
-    if mt:
-        current_tg = mt.group(1)
+
+    # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
+    syslog_stamp = re.search(
+        r"\\b[A-Z][a-z]{2}\\s+[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}\\s+20\\d{2}\\b",
+        line,
+    )
+    iso_stamp = re.search(r"(20\\d\\d[-/]\\d\\d[-/]\\d\\d[ T]\\d\\d:\\d\\d:\\d\\d|\\d\\d:\\d\\d:\\d\\d)", line)
+    if syslog_stamp:
+        try:
+            stamp = datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y").strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            pass
+    elif iso_stamp:
+        stamp = iso_stamp.group(1)
+
     up = line.upper()
+
+    # ReflectorLogic uses "Selecting TG #123" and "Talker start on TG #123".
+    selected_tg = re.search(r"\\bSelecting\\s+TG\\s*#\\s*(\\d{1,8})\\b", line, re.I)
+    talker = re.search(
+        r"\\bTalker\\s+start\\s+on\\s+TG\\s*#\\s*(\\d{1,8})\\s*:\\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
+        line,
+        re.I,
+    )
+    generic_tg = re.search(r"(?:talkgroup|\\bTG)\\s*(?:ID\\s*)?[:=#]?\\s*(\\d{1,8})", line, re.I)
+
+    if selected_tg:
+        current_tg = selected_tg.group(1)
+        runtime["tg_active"] = current_tg
+    elif talker:
+        current_tg = talker.group(1)
+        runtime["tg_active"] = current_tg
+    elif generic_tg:
+        current_tg = generic_tg.group(1)
+        runtime["tg_active"] = current_tg
+
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
-        if any(w in up for w in ("TX ON", "TRANSMITTER ON", "TRANSMITTING", "TX START")):
+        if re.search(r"TRANSMITTER\\s+ON\\b|TX\\s+ON\\b|TX START|TRANSMITTING", up):
             runtime["repeater"] = "TX"
-        elif any(w in up for w in ("TX OFF", "TRANSMITTER OFF", "TX STOP", "SQUELCH OPEN")):
+        elif re.search(r"TRANSMITTER\\s+OFF\\b|TX\\s+OFF\\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
+
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
         if any(w in up for w in ("DISCONNECT", "CONNECTION LOST", "NOT CONNECTED")):
             runtime["reflector"] = "Nicht verbunden"
         elif any(w in up for w in ("CONNECTED", "CONNECTION ESTABLISHED", "LOGGED IN")):
             runtime["reflector"] = "Verbunden"
-    if mt:
-        runtime["tg_active"] = current_tg
-    if any(w in up for w in ("TALKGROUP", "CONNECT", "DISCONNECT", "ECHOLINK", "DTMF", "SQUELCH", "ACTIVAT", "DEACTIVAT")):
+
+    if any(w in up for w in ("TALKGROUP", "TALKER START", "TALKER STOP", "SELECTING TG", "CONNECT", "DISCONNECT", "ECHOLINK", "DTMF", "SQUELCH", "ACTIVAT", "DEACTIVAT")):
         events.appendleft({"time": stamp, "message": line.strip()[-300:]})
-    cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
-    if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN", "ECHOLINK")):
-        heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
-                          "tg_name": tgs().get(current_tg, "")})
+
+    # A single heard entry is created when a talker starts, never on talker stop.
+    if talker:
+        callsign = talker.group(2).upper()
+        tg = talker.group(1)
+        heard.appendleft({
+            "time": stamp,
+            "callsign": callsign,
+            "tg": tg,
+            "tg_name": tgs().get(tg, ""),
+        })
+    else:
+        cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", up)
+        if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN", "ECHOLINK")):
+            heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
+                              "tg_name": tgs().get(current_tg, "")})
+
+    cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", up)
     if "ECHOLINK" in up and cm:
         if any(w in up for w in ("DISCONNECT", "LEFT", "LOGOUT")):
             stations.discard(cm.group(1))
