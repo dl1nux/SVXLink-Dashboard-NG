@@ -167,3 +167,8 @@
 .admin-login-actions{display:flex;gap:8px;margin-top:8px}
 .admin-login-actions button{flex:1;min-height:40px}
 .admin-login-error{color:#a00000;font-size:12px}
+
+.sidebar-dtmf-message{display:none;margin:0 5px 5px;padding:4px 5px;font-size:10px;line-height:1.3;overflow-wrap:anywhere;white-space:normal}
+.sidebar-dtmf-message:not(:empty){display:block}
+.sidebar-dtmf-message.error{background:#fff0f0;border:1px solid #c99;color:#990000}
+.sidebar-dtmf-message.success{background:#e8f5e9;border:1px solid #a5c9a8;color:#17652a}
