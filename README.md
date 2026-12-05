@@ -23,7 +23,8 @@ sudo a2enmod proxy proxy_http headers
 getent group svxlink-pty >/dev/null || sudo groupadd --system svxlink-pty
 id -u svxlink-dashboard >/dev/null 2>&1 || sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
 sudo usermod -aG svxlink-pty svxlink-dashboard
-DASH_USER="$(id -un)"\nsudo install -d -o "$DASH_USER" -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
+DASH_USER="$(id -un)"
+sudo install -d -o "$DASH_USER" -g svxlink-dashboard -m 2750 /opt/svxlink-dashboard
 sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
 sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
@@ -320,6 +321,142 @@ Wenn die gespeicherte offizielle Talkgroup-Datei leer oder ungültig ist, wird e
 Im Adminbereich kann die offizielle Liste auf Abruf aktualisiert und können eigene Talkgroups hinzugefügt oder gelöscht werden. Ein fehlgeschlagener Download verändert die bisherige offizielle Liste nicht. Bei gleicher TG-ID hat der eigene Eintrag Vorrang. Der Import unterstützt PHP-Array-Zuordnungen, PHP-Array-Indexzuweisungen, serialisierte PHP-Skalarpaare sowie JSON- und einfache HTML-Tabellenantworten. Wenn die Quelle ein anderes Format liefert oder statt der Liste eine Fehler-/Hinweisseite zurückgibt, zeigt die Fehlermeldung nun zusätzlich den HTTP-Antworttyp und einen kurzen Anfang der Serverantwort. Die bisherige offizielle Liste bleibt bei jedem fehlgeschlagenen Import unverändert.
 
 Rufzeichen, konfigurierte Logics und Module sowie Default-/Monitor-Talkgroups werden aus `svxlink.conf` gelesen. Laufzeitstatus für TX/RX und Reflektorverbindung wird anhand von Logmeldungen heuristisch erkannt; die konkreten Meldungstexte unterscheiden sich je nach SVXLink-Version und müssen auf der Zielinstallation geprüft werden. Unbekannte Werte werden als nicht erkannt angezeigt. Rufzeichen und Logik-/Modulparameter werden nicht separat im Dashboard gepflegt.
+
+### Wichtige Konfigurations- und Laufzeitdateien
+
+Die folgende Übersicht nennt die zentralen Dateien einer Standardinstallation. Wenn du bei der Installation andere Pfade gewählt hast, gelten die tatsächlich in `/etc/svxlink-dashboard/config.yaml`, in der systemd-Unit oder in SVXLink eingetragenen Pfade.
+
+| Datei / Pfad | Zweck | Bearbeitung |
+|---|---|---|
+| `/etc/svxlink-dashboard/config.yaml` | Zentrale Dashboard-Konfiguration: SVXLink-Konfigurations- und Logpfad, Service-Name, DTMF-PTY, TG-DTMF-Präfix, Aktualisierungsintervalle und Systemaktionen | Manuell mit `sudo nano /etc/svxlink-dashboard/config.yaml`; danach Dashboard-Dienst neu starten |
+| `/etc/svxlink-dashboard/auth.env` | Admin-Benutzername und Admin-Passwort für den Web-Adminbereich | Manuell mit `sudo nano /etc/svxlink-dashboard/auth.env`; danach Dashboard-Dienst neu starten. Datei nicht veröffentlichen oder ins Git-Repository übernehmen |
+| `/etc/svxlink/svxlink.conf` | Originale SVXLink-Konfiguration; Dashboard liest sie nur. Hier werden u. a. Logic, Module und `DTMF_CTRL_PTY` konfiguriert | Mit `sudo nano /etc/svxlink/svxlink.conf`; Änderungen nach den Regeln der SVXLink-Konfiguration übernehmen und SVXLink neu starten |
+| `/var/log/svxlink` | SVXLink-Logdatei bzw. Logverzeichnis für Status-, Heard- und EchoLink-Erkennung | Wird von SVXLink geschrieben; nicht mit dem Editor bearbeiten. Den tatsächlichen Pfad bei abweichender Installation in `config.yaml` eintragen |
+| `/var/lib/svxlink-dashboard/quick-buttons.json` | DTMF-Schnellwahltasten einschließlich Bezeichnung, DTMF-Sequenz, Farbe und Reihenfolge | Bevorzugt im Adminbereich unter „DTMF-Schnellwahltasten“ bearbeiten. Manuelle Änderungen nur als gültiges JSON; kein Dienstneustart erforderlich |
+| `/var/lib/svxlink-dashboard/talkgroups_official.json` | Zuletzt erfolgreich importierte offizielle Talkgroup-Liste | Automatisch durch den Admin-Import gepflegt; nicht manuell bearbeiten |
+| `/var/lib/svxlink-dashboard/talkgroups_custom.json` | Eigene Talkgroups | Im Adminbereich hinzufügen und löschen; nicht manuell bearbeiten |
+| `/var/lib/svxlink-dashboard/talkgroups_metadata.json` | Metadaten des letzten offiziellen Imports | Automatisch gepflegt; nicht manuell bearbeiten |
+| `/var/lib/svxlink-dashboard/update-status.json` | Status und Ergebnis des letzten Dashboard-Updates | Automatisch durch das Update-Skript gepflegt; nicht manuell bearbeiten |
+| `/etc/apache2/sites-available/svxlink-dashboard.conf` | Apache-vHost, ServerName und Reverse-Proxy-Ziel | Mit `sudo nano ...`; danach `sudo apache2ctl configtest` und Apache neu laden |
+| `/etc/apache2/envvars` | Apache-Benutzer und -Gruppe; Standard auf Raspberry Pi OS ist `www-data` | Nur bei Bedarf mit `sudo nano /etc/apache2/envvars`; danach Apache neu starten |
+| `/etc/systemd/system/svxlink-dashboard.service` | systemd-Unit des Python-Backends, Benutzer, EnvironmentFile, Startbefehl und Dateisystemrechte | Aus `deploy/svxlink-dashboard.service` installieren bzw. gezielt anpassen; danach `sudo systemctl daemon-reload` und Dashboard neu starten |
+| `/etc/tmpfiles.d/svxlink-dtmf.conf` | Erstellt beim Boot das Laufzeitverzeichnis `/run/svxlink-dtmf` | Aus `deploy/svxlink-dtmf-tmpfiles.conf` installieren; nach Änderung `sudo systemd-tmpfiles --create /etc/tmpfiles.d/svxlink-dtmf.conf` |
+| `/etc/systemd/system/svxlink.service.d/dtmf-pty.conf` | SVXLink systemd-Hooks für PTY-Bereinigung und Rechtevergabe | Aus `deploy/svxlink-dtmf-pty.conf` installieren; danach `sudo systemctl daemon-reload` und SVXLink neu starten |
+| `/usr/local/sbin/svxlink-dtmf-pty-cleanup` und `/usr/local/sbin/svxlink-dtmf-pty-permissions` | Hilfsskripte für den DTMF-PTY beim SVXLink-Start | Nicht direkt im Betrieb editieren; aus den gleichnamigen Dateien in `deploy/` neu installieren |
+| `/etc/sudoers.d/svxlink-dashboard` | Eng begrenzte sudo-Freigaben für Systemaktionen und Dashboard-Update | Ausschließlich mit `sudo visudo -f /etc/sudoers.d/svxlink-dashboard` bearbeiten; anschließend mit `sudo visudo -cf /etc/sudoers.d/svxlink-dashboard` prüfen |
+| `/usr/local/sbin/svxlink-dashboard-update` | Root-eigenes Skript für den Admin-Update-Button | Nicht direkt editieren; aus `deploy/svxlink-dashboard-update` neu installieren |
+
+#### 1. Dashboard-Konfiguration bearbeiten
+
+Die Vorlage liegt im Repository unter `config.example.yaml`; die aktive Datei ist `/etc/svxlink-dashboard/config.yaml`. Öffnen:
+
+```bash
+sudo nano /etc/svxlink-dashboard/config.yaml
+```
+
+Wichtige Einstellungen:
+
+- `svxlink.config_file`: tatsächlicher Pfad zur SVXLink-Konfiguration.
+- `svxlink.log_file`: Logdatei oder Logverzeichnis, das SVXLink verwendet.
+- `svxlink.service_name`: systemd-Service, der im Adminbereich neu gestartet werden darf. Bei einem anderen Namen muss auch die passende sudoers-Regel geprüft und angepasst werden.
+- `dtmf.control_pty`: `auto` liest `DTMF_CTRL_PTY` aus der SVXLink-Konfiguration; alternativ kann hier ein absoluter PTY-Pfad angegeben werden.
+- `dtmf.talkgroup.prefix`, `start` und `suffix`: bilden den DTMF-Code für die Talkgroup-Auswahl.
+- `refresh.status_seconds`: Aktualisierung von Status, Heard-Liste und EchoLink-Anzeige (Standard 1 Sekunde; gültiger Bereich 0,5 bis 30 Sekunden).
+- `refresh.system_info_seconds`: Aktualisierungsintervall der Systeminformationen.
+- `system_actions`: schaltet die im Adminbereich angebotenen Systemaktionen ein oder aus.
+
+YAML ist ein einrückungssensibles Format. Einrückungen mit Leerzeichen beibehalten, keine Tabs verwenden. Nach einer Änderung:
+
+```bash
+sudo systemctl restart svxlink-dashboard
+sudo systemctl status svxlink-dashboard --no-pager
+```
+
+#### 2. Admin-Zugangsdaten ändern
+
+Die Zugangsdaten stehen getrennt von der YAML-Datei in:
+
+```bash
+sudo nano /etc/svxlink-dashboard/auth.env
+```
+
+Beispielinhalt:
+
+```ini
+DASHBOARD_ADMIN_USER=admin
+DASHBOARD_ADMIN_PASSWORD=EIN_LANGES_EIGENES_PASSWORT
+```
+
+Keine Anführungszeichen verwenden, sofern sie nicht Bestandteil des Passworts sein sollen. Die Datei enthält ein Klartext-Passwort und muss geschützt bleiben (empfohlen: Eigentümer `root`, Gruppe `svxlink-dashboard`, Modus `0640`). Danach:
+
+```bash
+sudo chown root:svxlink-dashboard /etc/svxlink-dashboard/auth.env
+sudo chmod 640 /etc/svxlink-dashboard/auth.env
+sudo systemctl restart svxlink-dashboard
+```
+
+#### 3. SVXLink-Konfiguration und DTMF-PTY
+
+Die Dashboard-Konfiguration unter `/etc/svxlink-dashboard/config.yaml` verweist standardmäßig auf `/etc/svxlink/svxlink.conf`. Das Dashboard verändert diese Datei nicht. Für die empfohlene DTMF-Einrichtung muss im aktiven Logic-Abschnitt der SVXLink-Konfiguration stehen:
+
+```ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
+```
+
+Bearbeiten mit:
+
+```bash
+sudo nano /etc/svxlink/svxlink.conf
+```
+
+Danach SVXLink neu starten, damit es den PTY mit dem neuen Pfad erzeugt:
+
+```bash
+sudo systemctl restart svxlink
+sudo systemctl restart svxlink-dashboard
+```
+
+Die PTY-Hilfsdateien werden nicht in der SVXLink-Konfigurationsdatei selbst gepflegt. Ihre Installation und die systemd-Verknüpfung sind im Abschnitt „DTMF-Control-PTY einrichten“ beschrieben.
+
+#### 4. Schnellwahltasten und Talkgroups
+
+Die Schnellwahltasten liegen in `/var/lib/svxlink-dashboard/quick-buttons.json`. Änderungen bitte bevorzugt im Adminbereich vornehmen; dadurch wird die JSON-Datei validiert und sicher gespeichert. Für eine manuelle Bearbeitung:
+
+```bash
+sudo -u svxlink-dashboard nano /var/lib/svxlink-dashboard/quick-buttons.json
+```
+
+Die Datei muss gültiges JSON enthalten. Nach manueller Änderung die Dashboard-Seite neu laden. Die offizielle und die eigene Talkgroup-Liste sowie Import-Metadaten liegen ebenfalls in `/var/lib/svxlink-dashboard/`, werden aber vom Dashboard verwaltet. Eigene Talkgroups daher im Adminbereich pflegen und die offizielle Liste über die Importfunktion aktualisieren.
+
+Die mitgelieferte Fallback-Liste befindet sich im Git-Repository unter `/opt/svxlink-dashboard/data/talkgroups.json`. Sie wird verwendet, wenn keine gültige gespeicherte offizielle Liste verfügbar ist. Änderungen an dieser Datei sind manuelle Projektänderungen und können bei einem Git-Update zu Konflikten führen; für normale Anpassungen die Admin-Verwaltung verwenden.
+
+#### 5. Apache, systemd und sudoers
+
+Apache-vHost bearbeiten:
+
+```bash
+sudo nano /etc/apache2/sites-available/svxlink-dashboard.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Vor allem `ServerName` muss zum verwendeten Hostnamen passen. Apache bleibt unter `www-data` und leitet Anfragen nur an `127.0.0.1:8765` weiter.
+
+Wenn die Dashboard-systemd-Unit geändert werden muss, ist die aktive Datei `/etc/systemd/system/svxlink-dashboard.service`. Die Vorlage ist `deploy/svxlink-dashboard.service` im Repository. Nach Änderungen an einer Unit oder einem Drop-in immer:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart svxlink-dashboard
+```
+
+Sudo-Regeln niemals mit einem normalen Editor verändern. Stattdessen:
+
+```bash
+sudo visudo -f /etc/sudoers.d/svxlink-dashboard
+sudo visudo -cf /etc/sudoers.d/svxlink-dashboard
+```
+
+Die PTY-Dateien unter `/etc/tmpfiles.d/` und `/etc/systemd/system/svxlink.service.d/` sowie die Hilfsskripte unter `/usr/local/sbin/` werden aus den Vorlagen im Repository-Verzeichnis `deploy/` installiert. Bei Änderungen an diesen Vorlagen müssen die betroffenen Dateien erneut installiert werden; ein normales Dashboard-Git-Update kopiert sie nicht automatisch in die Systempfade.
 
 ## Diagnosemeldungen
 
