@@ -11,6 +11,11 @@ dtmf:
   quick_buttons:
     - {label: "EchoLink", code: "2#"}
     - {label: "Zurück", code: "##"}
+talkgroups:
+  state_dir: /var/lib/svxlink-dashboard
+  official_file: /var/lib/svxlink-dashboard/talkgroups_official.json
+  custom_file: /var/lib/svxlink-dashboard/talkgroups_custom.json
+  metadata_file: /var/lib/svxlink-dashboard/talkgroups_metadata.json
 refresh:
   status_seconds: 3
   heard_seconds: 3
