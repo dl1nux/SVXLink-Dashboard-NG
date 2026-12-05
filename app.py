@@ -369,10 +369,10 @@ def parse(line):
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
     syslog_stamp = re.search(
-        r"\\b[A-Z][a-z]{2}\\s+[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}\\s+20\\d{2}\\b",
+        r"\b[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+20\d{2}\b",
         line,
     )
-    iso_stamp = re.search(r"(20\\d\\d[-/]\\d\\d[-/]\\d\\d[ T]\\d\\d:\\d\\d:\\d\\d|\\d\\d:\\d\\d:\\d\\d)", line)
+    iso_stamp = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d|\d\d:\d\d:\d\d)", line)
     if syslog_stamp:
         try:
             stamp = datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y").strftime("%Y-%m-%d %H:%M:%S")
@@ -384,13 +384,13 @@ def parse(line):
     up = line.upper()
 
     # ReflectorLogic uses "Selecting TG #123" and "Talker start on TG #123".
-    selected_tg = re.search(r"\\bSelecting\\s+TG\\s*#\\s*(\\d{1,8})\\b", line, re.I)
+    selected_tg = re.search(r"\bSelecting\s+TG\s*#\s*(\d{1,8})\b", line, re.I)
     talker = re.search(
-        r"\\bTalker\\s+start\\s+on\\s+TG\\s*#\\s*(\\d{1,8})\\s*:\\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
+        r"\bTalker\s+start\s+on\s+TG\s*#\s*(\d{1,8})\s*:\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
         line,
         re.I,
     )
-    generic_tg = re.search(r"(?:talkgroup|\\bTG)\\s*(?:ID\\s*)?[:=#]?\\s*(\\d{1,8})", line, re.I)
+    generic_tg = re.search(r"(?:talkgroup|\bTG)\s*(?:ID\s*)?[:=#]?\s*(\d{1,8})", line, re.I)
 
     if selected_tg:
         current_tg = selected_tg.group(1)
@@ -403,9 +403,9 @@ def parse(line):
         runtime["tg_active"] = current_tg
 
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
-        if re.search(r"TRANSMITTER\\s+ON\\b|TX\\s+ON\\b|TX START|TRANSMITTING", up):
+        if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
             runtime["repeater"] = "TX"
-        elif re.search(r"TRANSMITTER\\s+OFF\\b|TX\\s+OFF\\b|TX STOP|SQUELCH OPEN", up):
+        elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
 
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
@@ -428,12 +428,12 @@ def parse(line):
             "tg_name": tgs().get(tg, ""),
         })
     else:
-        cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", up)
+        cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
         if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN", "ECHOLINK")):
             heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
                               "tg_name": tgs().get(current_tg, "")})
 
-    cm = re.search(r"\\b([A-Z0-9]{1,3}\\d[A-Z0-9]{1,5})\\b", up)
+    cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
     if "ECHOLINK" in up and cm:
         if any(w in up for w in ("DISCONNECT", "LEFT", "LOGOUT")):
             stations.discard(cm.group(1))
