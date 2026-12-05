@@ -16,5 +16,6 @@ ProtectHome=true
 ReadOnlyPaths=/etc/svxlink
 ReadOnlyPaths=/var/log/svxlink
 ReadWritePaths=/dev/shm
+ReadWritePaths=/var/lib/svxlink-dashboard
 [Install]
 WantedBy=multi-user.target
