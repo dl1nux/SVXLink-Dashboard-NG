@@ -18,7 +18,7 @@ async function dashboardSendDtmf(code){
 function rows(id,items,empty="Keine Angaben erkannt"){const el=$(id);if(!el)return;el.innerHTML=items?.length?items.map(x=>'<div>'+esc(x)+'</div>').join(""):'<div>'+empty+'</div>'}
 function showDiagnostics(items){
  const el=$("system-diagnostics");if(!el)return;
- el.innerHTML=(items||[]).map(x=>'<div class="diagnostic '+(x.level==="error"?"error":"warning")+'"><b>'+esc(x.source)+':</b> '+esc(x.message)+'</div>').join("");
+ el.innerHTML=(items||[]).map(x=>'<div class="diagnostic '+(x.level==="error"?"error":x.level==="info"?"info":"warning")+'"><b>'+esc(x.source)+':</b> '+esc(x.message)+'</div>').join("");
  el.hidden=!(items||[]).length;
 }
 function draw(d){
