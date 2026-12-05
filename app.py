@@ -171,7 +171,7 @@ def read_conf():
 def dashboard_summary(conf: dict[str, Any]) -> dict[str, Any]:
     sections = conf.get("sections", {})
     global_cfg = sections.get("GLOBAL", {})
-    logic_names = [x.strip() for x in global_cfg.get("LOGICS", "").split(",") if x.strip()]
+    logic_names = [x.strip().strip(",;") for x in global_cfg.get("LOGICS", "").split(",") if x.strip().strip(",;")]
     modules: list[str] = []
     default_tg = monitor_tg = ""
     for name in logic_names:
