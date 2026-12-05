@@ -456,8 +456,6 @@ def status():
         diagnostics.append({"level": "warning", "source": "SVXLink-Log", "message": log_status["message"]})
     if pty_error:
         diagnostics.append({"level": "error", "source": "DTMF-PTY", "message": pty_error})
-    elif pty_path:
-        diagnostics.append({"level": "info", "source": "DTMF-PTY", "message": f"Verwendeter PTY-Pfad: {pty_path} ({pty_source})"})
     if pty_path:
         try:
             if not pty_path.exists():
@@ -474,12 +472,25 @@ def status():
         "events": list(events)[:r.get("event_limit", 80)],
         "heard": list(heard)[:r.get("heard_limit", 40)],
         "talkgroups": {**official, **custom},
+        "custom_talkgroups": sorted(custom.keys(), key=int),
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
         "echolink": {"connected": bool(stations), "stations": sorted(stations)},
         "system": sysinfo(), "dtmf": c.get("dtmf", {}),
         "service": c.get("svxlink", {}).get("service_name", "svxlink"),
+    }
+
+
+@app.get("/api/admin/pty")
+def admin_pty(_: str = Depends(require_admin)):
+    conf = read_conf()
+    pty_path, pty_source, pty_error = resolve_control_pty(conf)
+    return {
+        "path": str(pty_path) if pty_path else "",
+        "source": pty_source,
+        "error": pty_error,
+        "writable": bool(pty_path and pty_path.exists() and os.access(pty_path, os.W_OK)),
     }
 
 
