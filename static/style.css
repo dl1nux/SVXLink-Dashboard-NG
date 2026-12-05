@@ -469,3 +469,6 @@
 
 /* Dashboard update controls */
 .update-box{margin-bottom:0}.update-box .toolbar{margin-bottom:0}#dashboard-update-status{overflow-wrap:anywhere;line-height:1.4}
+
+/* EchoLink: aktuell sprechende Station hervorheben */
+.echo-station{display:inline-block;margin:2px;padding:2px 5px;border-radius:3px}.echo-station.speaking{background:#ffe08a;color:#7a2d00;font-weight:bold;outline:1px solid #d18b00}
