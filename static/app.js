@@ -1,4 +1,8 @@
 const $=id=>document.getElementById(id);
+function esc(x){
+ return String(x??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
 async function dashboardSendDtmf(code){
  code=String(code||"").trim();
  if(!/^[0-9A-D*#]{1,48}$/i.test(code))throw Error("Ungültige DTMF-Sequenz.");
