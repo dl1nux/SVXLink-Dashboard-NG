@@ -289,31 +289,31 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 - `svxlink.service_name`: systemd-Service
 - `dtmf.control_pty`: SVXLink-Control-PTY; `auto` liest `DTMF_CTRL_PTY` aus den unter `GLOBAL/LOGICS` konfigurierten Logics, ein absoluter Pfad überschreibt die automatische Ermittlung
 - `dtmf.talkgroup.prefix`: DTMF-Prefix (z. B. `91`)
-- `dtmf.quick_buttons`: frei belegbare DTMF-Schnellaktionen am unteren Rand der Übersichtsseite (Beschriftung, DTMF-Code und optionale Button-/Textfarbe)
+- DTMF-Schnellaktionen: separat in `/var/lib/svxlink-dashboard/quick-buttons.json` gespeichert und im Adminbereich bearbeitbar; sie gehören nicht mehr in `config.yaml`
 - `talkgroups.official_file`: lokal gespeicherte offizielle Talkgroup-Liste
 - `talkgroups.custom_file`: separat gespeicherte eigene Talkgroups
 - `talkgroups.metadata_file`: Zeitpunkt und Ergebnis des letzten erfolgreichen Imports
 - `refresh.status_seconds`: Aktualisierungsintervall des Dashboard-Status einschließlich Heard-Liste und EchoLink-Infobox in Sekunden (Standard jetzt 1 Sekunde; zulässig sind 0,5 bis 30 Sekunden)
 
 ### DTMF-Schnellaktionen konfigurieren
-Die DTMF-Schnellaktionen werden am unteren Rand der **Übersichtsseite** angezeigt. Auf den Unterseiten gibt es das DTMF-Eingabefeld in der Seitenleiste; die DTMF-Tastatur befindet sich zusätzlich auf `/dtmf`. Sie werden in `/etc/svxlink-dashboard/config.yaml` unter `dtmf.quick_buttons` festgelegt. Jede Taste hat eine Beschriftung (`label`) und einen DTMF-Code (`code`). Optional lassen sich Hintergrundfarbe (`color`) und Textfarbe (`text_color`) als Hex-Farben im Format `#RRGGBB` festlegen. Beispiel:
-```yaml
-dtmf:
-  talkgroup:
-    start: "*"
-    prefix: "91"
-    suffix: "#"
-  quick_buttons:
-    - {label: "TG 262 Deutschland", code: "*91262#", color: "#1769aa", text_color: "#ffffff"}
-    - {label: "TG 91 Worldwide", code: "*9191#", color: "#1769aa", text_color: "#ffffff"}
-    - {label: "EchoLink", code: "2#", color: "#16803c", text_color: "#ffffff"}
-    - {label: "Zurück", code: "##", color: "#555555", text_color: "#ffffff"}
+Die DTMF-Schnellaktionen werden am unteren Rand der **Übersichtsseite** angezeigt. Auf den Unterseiten gibt es das DTMF-Eingabefeld in der Seitenleiste; die DTMF-Tastatur befindet sich zusätzlich auf `/dtmf`. Die Schnellwahltasten werden zentral in `/var/lib/svxlink-dashboard/quick-buttons.json` gespeichert und im Adminbereich unter **DTMF-Schnellwahltasten** verwaltet. Dort können Buttons hinzugefügt, entfernt, umbenannt, mit einem anderen DTMF-Code belegt, farblich angepasst und in der Reihenfolge verschoben werden. Es sind bis zu 30 Buttons möglich.
+
+Bei der ersten Verwendung legt das Backend die JSON-Datei automatisch an. Falls in einer bestehenden `config.yaml` noch `dtmf.quick_buttons` vorhanden sind, werden diese Einträge einmalig übernommen. Danach ist ausschließlich die JSON-Datei maßgeblich; Änderungen an der YAML-Liste werden nicht mehr eingelesen. Wenn keine alte Liste vorhanden ist, werden diese Standard-Buttons angelegt:
+- EchoLink — `2#` (grün)
+- Zurück — `##` (grau)
+- TG262 DL — `*91262#` (blau)
+
+Die Datei liegt außerhalb des Git-Verzeichnisses und bleibt daher bei Dashboard-Updates erhalten. Der Dashboard-Dienstbenutzer `svxlink-dashboard` benötigt Schreibrechte auf `/var/lib/svxlink-dashboard/`. Bei bestehenden Installationen das Verzeichnis bei Bedarf so vorbereiten:
+
+```bash
+sudo install -d -o svxlink-dashboard -g svxlink-dashboard -m 0750 /var/lib/svxlink-dashboard
+sudo systemctl restart svxlink-dashboard
 ```
-Für automatische PTY-Ermittlung setze `dtmf.control_pty: auto`. Das Backend sucht dann in den in `[GLOBAL] LOGICS` aufgeführten Logic-Abschnitten nach `DTMF_CTRL_PTY`. Wenn mehrere verschiedene Pfade gefunden werden, wird der erste Pfad der Logic-Liste verwendet und eine Diagnose angezeigt. Für Tests kann stattdessen ein fester Pfad eingetragen werden, zum Beispiel `control_pty: /run/svxlink-dtmf/simplex_dtmf_ctrl`. Bei der empfohlenen Installation bleibt `control_pty: auto` bestehen; maßgeblich ist dann der aktive `DTMF_CTRL_PTY`-Eintrag in `svxlink.conf`.
+
 
 Auf der DTMF-Unterseite sendet jede Taste (0–9, A–D, `*`, `#`) ihr Zeichen sofort einzeln an das Control-PTY. Ein kleines Eingabefeld zum Senden kompletter DTMF-Sequenzen befindet sich zusätzlich im Footer jeder Seite. DTMF-Tasten, Schnellwahltasten und die DTMF-Eingabe benötigen keine Admin-Anmeldung. Der DTMF-Endpunkt ist deshalb bewusst ohne HTTP Basic Auth erreichbar.
 
-Die Talkgroup-Codes folgen dem Schema `start + prefix + TG-ID + suffix`; andere DTMF-Funktionen können als beliebige gültige Sequenz eingetragen werden. Erlaubte Zeichen sind `0-9`, `A-D`, `*` und `#`, maximal 48 Zeichen. Die Schnellaktionen werden aus der Konfiguration geladen; nach dem Bearbeiten der Datei die Seite neu laden (ein Dienstneustart ist normalerweise nicht nötig). Die Konfiguration muss gültiges YAML bleiben und die Einrückung ist wichtig.
+Die Talkgroup-Codes folgen dem Schema `start + prefix + TG-ID + suffix`; andere DTMF-Funktionen können als beliebige gültige Sequenz eingetragen werden. Erlaubte Zeichen sind `0-9`, `A-D`, `*` und `#`, maximal 48 Zeichen. Die Schnellaktionen werden aus der JSON-Datei geladen. Nach Änderungen im Adminbereich ist ein Dienstneustart nicht erforderlich; die Übersichtsseite lädt die aktualisierte Liste beim nächsten Statusabruf.
 
 Wenn die gespeicherte offizielle Talkgroup-Datei leer oder ungültig ist, wird ersatzweise die mitgelieferte Datei `data/talkgroups.json` verwendet.
 
