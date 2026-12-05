@@ -5,7 +5,8 @@ PHP-freies Dashboard für SVXLink auf Raspberry Pi OS (erster Preview-Stand).
 ## Enthalten
 - Read-only-Auswertung von `svxlink.conf`
 - Logfile-Tail mit Ereignis-Feed, Heard-Liste (Zeit, Rufzeichen, TG, TG-Name) und einfacher EchoLink-Erkennung
-- Talkgroup-Verzeichnis als JSON-Datenmapping, aus dem ursprünglichen `include/tgdb.php` übernommen
+- Talkgroup-Verzeichnis mit Admin-Import der aktuellen offiziellen Liste von `https://dashboard.fm-funknetz.de/tgdb.php`
+- Eigene Talkgroups separat gespeichert; sie bleiben bei offiziellen Updates erhalten und überschreiben bei gleicher ID den offiziellen Namen
 - Talkgroup-Auswahl erzeugt `*{Prefix}{TG}#`; Prefix in YAML konfigurierbar
 - Manuelle DTMF-Eingabe, Schnellwahltasten, CPU/RAM/Pi-Modell/OS/Architektur
 - Basic-authentifizierter Adminbereich für feste Systemaktionen
@@ -22,6 +23,7 @@ sudo a2enmod proxy proxy_http headers
 sudo useradd --system --home /opt/svxlink-dashboard --shell /usr/sbin/nologin svxlink-dashboard
 sudo install -d -o svxlink-dashboard -g svxlink-dashboard /opt/svxlink-dashboard
 sudo install -d -m 0750 -o root -g svxlink-dashboard /etc/svxlink-dashboard
+sudo install -d -m 0750 -o svxlink-dashboard -g svxlink-dashboard /var/lib/svxlink-dashboard
 ```
 
 Projektdateien nach `/opt/svxlink-dashboard` kopieren. Dann:
@@ -85,7 +87,11 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 - `svxlink.service_name`: systemd-Service
 - `dtmf.control_pty`: SVXLink-Control-PTY
 - `dtmf.talkgroup.prefix`: DTMF-Prefix (z. B. `91`)
-- `data/talkgroups.json`: ID-zu-Name-Zuordnung aus dem Originalformat
+- `talkgroups.official_file`: lokal gespeicherte offizielle Talkgroup-Liste
+- `talkgroups.custom_file`: separat gespeicherte eigene Talkgroups
+- `talkgroups.metadata_file`: Zeitpunkt und Ergebnis des letzten erfolgreichen Imports
+
+Im Adminbereich kann die offizielle Liste auf Abruf aktualisiert und können eigene Talkgroups hinzugefügt oder gelöscht werden. Ein fehlgeschlagener Download verändert die bisherige offizielle Liste nicht. Bei gleicher TG-ID hat der eigene Eintrag Vorrang. Der Import erwartet die PHP-Array-Zuordnungen aus der genannten Quelle; falls deren Format geändert wird, meldet der Import einen Fehler und behält den letzten Datenstand.
 
 Rufzeichen und Logik-/Modulparameter werden aus `svxlink.conf` gelesen; sie werden nicht separat im Dashboard gepflegt.
 
@@ -94,3 +100,11 @@ Rufzeichen und Logik-/Modulparameter werden aus `svxlink.conf` gelesen; sie werd
 - Keine frei übermittelten Shell-Kommandos; Systemaktionen sind fest whitelisted.
 - Die SVXLink-Konfiguration wird nicht verändert.
 - Logrotation wird anhand Inode/Dateigröße erkannt; bei komplexen Logsetups Logpfad anpassen.
+
+### Talkgroup-Daten
+Die zur Laufzeit aktualisierten Dateien liegen standardmäßig in `/var/lib/svxlink-dashboard/`. Stelle sicher, dass dieses Verzeichnis dem Benutzer `svxlink-dashboard` gehört und beschreibbar ist. Bei einer bestehenden Installation nach dem Update:
+```bash
+sudo install -d -o svxlink-dashboard -g svxlink-dashboard -m 0750 /var/lib/svxlink-dashboard
+sudo systemctl restart svxlink-dashboard
+```
+Danach im Adminbereich „Offizielle Liste jetzt einlesen“ wählen. Eigene Einträge werden separat gespeichert und überleben jeden Import.
