@@ -513,3 +513,7 @@
 
 /* DTMF-Seite: leere Statusmeldung nicht als schmalen gelben Balken anzeigen. */
 .dtmf-dialer #msg:empty{display:none}
+
+
+/* Repeater-Status: aktives Senden deutlich rot mit kontrastreicher Schrift. */
+.status-value.tx{background:#b00000;color:#fff;border-color:#780000}
