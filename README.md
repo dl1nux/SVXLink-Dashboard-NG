@@ -39,7 +39,7 @@ Nach erfolgreicher Installation das Dashboard im Browser öffnen:
 Der Installer richtet die nötigen PTY-Hilfsdateien und systemd-Hooks ein. Damit SVXLink den erwarteten PTY-Pfad verwendet, muss im aktiven Logic-Abschnitt von /etc/svxlink/svxlink.conf stehen:
 
 ~~~ini
-DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
 ~~~
 
 Datei bearbeiten:
@@ -52,6 +52,40 @@ Anschließend SVXLink neu starten (kurze Funkunterbrechung möglich):
 
 ~~~bash
 sudo systemctl restart svxlink
+~~~
+
+Bei einer **bereits installierten Dashboard-Version** zuerst die Repository-Dateien und die systemweiten PTY-Helfer aktualisieren:
+
+~~~bash
+cd /opt/svxlink-dashboard
+git status
+git pull --ff-only origin main
+sudo bash install.sh
+~~~
+
+Anschließend in /etc/svxlink/svxlink.conf im aktiven Logic-Abschnitt den bisherigen Eintrag
+
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
+~~~
+
+durch den neuen neutralen Pfad ersetzen:
+
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+Danach SVXLink neu starten:
+
+~~~bash
+sudo systemctl restart svxlink
+~~~
+
+Der aktualisierte Cleanup-Helfer entfernt beim SVXLink-Start einen verbliebenen alten Link automatisch, sofern er wie erwartet auf ein PTY unter /dev/pts/ zeigt. Die übrigen PTY-Rechte und Gruppen bleiben unverändert. Kontrolle:
+
+~~~bash
+ls -l /run/svxlink-dtmf/dtmf_ctrl
+readlink -f /run/svxlink-dtmf/dtmf_ctrl
 ~~~
 
 Der Installer prüft, ob der Dashboard-Benutzer die Standardpfade der SVXLink-Konfiguration und des Logverzeichnisses lesen kann. Falls nicht, müssen die Leserechte auf dem jeweiligen System gezielt eingerichtet werden. Apache bleibt www-data; Apache erhält keinen Zugriff auf die PTY.
@@ -130,7 +164,7 @@ YAML ist ein einrückungssensibles Format. Leerzeichen statt Tabs verwenden. Nac
 
 ### DTMF-PTY und Berechtigungen
 
-SVXLink erzeugt für DTMF_CTRL_PTY ein Pseudo-Terminal und einen symbolischen Link auf das Gerät unter /dev/pts/. Die Einrichtung verwendet /run/svxlink-dtmf/simplex_dtmf_ctrl.
+SVXLink erzeugt für DTMF_CTRL_PTY ein Pseudo-Terminal und einen symbolischen Link auf das Gerät unter /dev/pts/. Die Einrichtung verwendet /run/svxlink-dtmf/dtmf_ctrl.
 
 - /run/svxlink-dtmf wird bei jedem Boot durch systemd-tmpfiles mit svxlink:svxlink-pty, Modus 0770, angelegt.
 - Der Symlink bleibt Eigentum von svxlink, damit SVXLink ihn beim Neustart ersetzen kann.
