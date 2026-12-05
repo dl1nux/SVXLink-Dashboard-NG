@@ -17,8 +17,8 @@ talkgroups:
   custom_file: /var/lib/svxlink-dashboard/talkgroups_custom.json
   metadata_file: /var/lib/svxlink-dashboard/talkgroups_metadata.json
 refresh:
-  status_seconds: 3
-  heard_seconds: 3
+  status_seconds: 1
+  heard_seconds: 1
   system_info_seconds: 15
   event_limit: 80
   heard_limit: 5000
