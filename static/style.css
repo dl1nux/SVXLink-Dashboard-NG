@@ -244,3 +244,22 @@
 /* Alternating row colors in the three-part talkgroup status box, matching the info lists */
 .tg-state .tg-line:nth-of-type(odd){background:#fff}
 .tg-state .tg-line:nth-of-type(even){background:#ffffe9}
+
+/* Overview: keep the heard panel stable and anchor quick actions to the sidebar bottom */
+@media(min-width:1001px){
+ .content{min-height:100%;height:100%}
+ .heard-panel{min-height:390px}
+ .content>.bottom-note{display:none}
+ .content>.dtmf-footer{margin-top:auto}
+}
+
+/* Talkgroup directory: keep each number and any trailing + together;
+   allow line breaks only at comma-separated boundaries. */
+.tg-list .tg-entry{min-width:0;overflow-wrap:normal;word-break:normal}
+.tg-list .tg-no-break{display:inline-block;white-space:nowrap;word-break:keep-all}
+.tg-list .data-row>span{overflow-wrap:normal;word-break:normal}
+
+/* Admin grid is ordered row-by-row: import/custom left, actions/PTY right. */
+.admin-grid{align-items:stretch}
+.admin-box{min-width:0}
+@media(max-width:760px){.admin-grid{grid-template-columns:1fr}}
