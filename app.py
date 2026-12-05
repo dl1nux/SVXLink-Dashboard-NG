@@ -118,30 +118,85 @@ def tgs() -> dict[str, str]:
 
 
 def parse_php_talkgroups(source: str) -> dict[str, str]:
-    """Extract numeric TG => label pairs from common PHP array syntaxes."""
+    """Read TG maps from PHP source, JSON exports, serialized pairs or HTML tables."""
+    source = html.unescape(source.lstrip("\ufeff"))
     found: dict[str, str] = {}
-    quoted = r"""(['"])(.*?)\1"""
-    # Common form: '123' => 'Talkgroup name'
+
+    # JSON endpoint/export (object keyed by TG, or list of {id/name} records).
+    try:
+        payload = json.loads(source)
+        if isinstance(payload, dict):
+            candidate = payload
+            for key in ("talkgroups", "tgdb", "groups", "data"):
+                if isinstance(payload.get(key), (dict, list)):
+                    candidate = payload[key]
+                    break
+            if isinstance(candidate, dict):
+                found.update(normalise_tgs(candidate))
+            elif isinstance(candidate, list):
+                for item in candidate:
+                    if isinstance(item, dict):
+                        tg = item.get("id", item.get("tg", item.get("number")))
+                        name = item.get("name", item.get("label", item.get("title")))
+                        if tg is not None and name is not None:
+                            found[str(tg)] = str(name)
+        elif isinstance(payload, list):
+            for item in payload:
+                if isinstance(item, dict):
+                    tg = item.get("id", item.get("tg", item.get("number")))
+                    name = item.get("name", item.get("label", item.get("title")))
+                    if tg is not None and name is not None:
+                        found[str(tg)] = str(name)
+    except (ValueError, TypeError):
+        pass
+
+    # PHP associative arrays: 262 => 'Name', '262' => "Name".
     pair_re = re.compile(
-        r"""(?:(['"])(\d{1,8})\1|(\d{1,8}))\s*=>\s*(['"])((?:\\.|(?!\4).)*)\4""",
+        r"""(?:(?:['"])(\d{1,8})['"]|(\d{1,8}))\s*=>\s*(['"])((?:\\.|(?!\3).)*)\3""",
         re.DOTALL,
     )
     for match in pair_re.finditer(source):
-        tg, raw_name = match.group(2) or match.group(3), match.group(5)
+        tg, raw_name = match.group(1) or match.group(2), match.group(4)
         name = php_unescape(raw_name)
         if name:
             found[tg] = name
-    # Alternative form: $tgdb[123] = 'Talkgroup name';
+
+    # PHP indexed assignments: $tgdb[262] = 'Name'; and $tgdb['262'] = "Name";
     assign_re = re.compile(
-        r"""\[\s*(['"]?)(\d{1,8})\1\s*\]\s*=\s*(['"])((?:\\.|(?!\3).)*)\3\s*;""",
+        r"""\[\s*(['"]?)(\d{1,8})\1\s*\]\s*=\s*(['"])((?:\\.|(?!\3).)*)\3\s*;?""",
         re.DOTALL,
     )
     for match in assign_re.finditer(source):
         name = php_unescape(match.group(4))
         if name:
             found[match.group(2)] = name
-    return normalise_tgs({k: html.unescape(v) for k, v in found.items()})
 
+    # PHP serialized scalar pairs, e.g. i:262;s:8:"TG Name";.
+    serialized_re = re.compile(r"""i:(\d{1,8});s:\d+:"((?:\\.|[^"])*)";""")
+    for match in serialized_re.finditer(source):
+        name = php_unescape(match.group(2))
+        if name:
+            found[match.group(1)] = name
+
+    # HTML fallback: rows with data-tg/data-id attributes or two table cells (ID, name).
+    row_re = re.compile(r"""<tr\b([^>]*)>(.*?)</tr>""", re.I | re.S)
+    for row in row_re.finditer(source):
+        attrs, body = row.group(1), row.group(2)
+        id_match = re.search(r"""data-(?:tg|id)\s*=\s*['"]?(\d{1,8})""", attrs, re.I)
+        cells = re.findall(r"""<t[dh]\b[^>]*>(.*?)</t[dh]>""", body, re.I | re.S)
+        if id_match and cells:
+            name = re.sub(r"<[^>]+>", " ", cells[-1])
+            name = re.sub(r"\s+", " ", html.unescape(name)).strip()
+            if name:
+                found[id_match.group(1)] = name
+        elif len(cells) >= 2:
+            first = re.sub(r"<[^>]+>", "", cells[0]).strip()
+            name = re.sub(r"<[^>]+>", " ", cells[1])
+            name = re.sub(r"\s+", " ", html.unescape(name)).strip()
+            if re.fullmatch(r"\d{1,8}", first) and name:
+                found[first] = name
+
+    return normalise_tgs(found)
 
 def php_unescape(value: str) -> str:
     return (value.replace(r"\'", "'").replace(r'\"', '"')
@@ -408,7 +463,13 @@ def import_talkgroups(_: str = Depends(require_admin)):
         source = raw.decode("utf-8-sig", errors="replace")
         imported = parse_php_talkgroups(source)
         if not imported:
-            raise HTTPException(502, "Keine Talkgroups im PHP-Format erkannt; vorhandene Liste blieb unverändert")
+            preview = re.sub(r"\s+", " ", source[:240]).strip()
+            content_type = response.headers.get("Content-Type", "unbekannt")
+            raise HTTPException(
+                502,
+                "Keine Talkgroups erkannt; vorhandene Liste blieb unverändert. "
+                f"Antworttyp: {content_type}. Anfang der Antwort: {preview or '(leer)'}"
+            )
         official_path, _, meta_path = tg_paths()
         write_json_atomic(official_path, imported)
         meta = {"last_import": datetime.now(timezone.utc).isoformat(timespec="seconds"),
