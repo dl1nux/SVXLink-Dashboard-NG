@@ -32,6 +32,7 @@ events = deque(maxlen=200)
 heard = deque(maxlen=200)
 stations: set[str] = set()
 current_tg = ""
+runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
 
 
@@ -167,6 +168,33 @@ def read_conf():
     return out
 
 
+def dashboard_summary(conf: dict[str, Any]) -> dict[str, Any]:
+    sections = conf.get("sections", {})
+    global_cfg = sections.get("GLOBAL", {})
+    logic_names = [x.strip() for x in global_cfg.get("LOGICS", "").split(",") if x.strip()]
+    modules: list[str] = []
+    default_tg = monitor_tg = ""
+    for name in logic_names:
+        vals = sections.get(name, {})
+        for module in vals.get("MODULES", "").split(","):
+            module = module.strip()
+            if module and module not in modules:
+                modules.append(module)
+        default_tg = default_tg or vals.get("DEFAULT_TG", "")
+        monitor_tg = monitor_tg or vals.get("MONITOR_TGS", vals.get("MONITOR_TG", ""))
+    for name in sections:
+        if name.upper().startswith("MODULE"):
+            module = name.split(":", 1)[-1].strip()
+            if module and module not in modules:
+                modules.append(module)
+    return {
+        "logics": logic_names, "modules": modules,
+        "tg_default": default_tg, "tg_monitor": monitor_tg,
+        "tg_active": runtime.get("tg_active") or current_tg,
+        "repeater": runtime.get("repeater"), "reflector": runtime.get("reflector"),
+    }
+
+
 def sysinfo():
     try:
         model = Path("/proc/device-tree/model").read_text(errors="ignore").replace("\0", "").strip()
@@ -202,6 +230,18 @@ def parse(line):
     if mt:
         current_tg = mt.group(1)
     up = line.upper()
+    if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
+        if any(w in up for w in ("TX ON", "TRANSMITTER ON", "TRANSMITTING", "TX START")):
+            runtime["repeater"] = "TX"
+        elif any(w in up for w in ("TX OFF", "TRANSMITTER OFF", "TX STOP", "SQUELCH OPEN")):
+            runtime["repeater"] = "RX"
+    if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
+        if any(w in up for w in ("DISCONNECT", "CONNECTION LOST", "NOT CONNECTED")):
+            runtime["reflector"] = "Nicht verbunden"
+        elif any(w in up for w in ("CONNECTED", "CONNECTION ESTABLISHED", "LOGGED IN")):
+            runtime["reflector"] = "Verbunden"
+    if mt:
+        runtime["tg_active"] = current_tg
     if any(w in up for w in ("TALKGROUP", "CONNECT", "DISCONNECT", "ECHOLINK", "DTMF", "SQUELCH", "ACTIVAT", "DEACTIVAT")):
         events.appendleft({"time": stamp, "message": line.strip()[-300:]})
     cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", up)
@@ -239,6 +279,21 @@ def index():
     return FileResponse(ROOT / "static/index.html")
 
 
+@app.get("/tg.php")
+def talkgroup_page():
+    return FileResponse(ROOT / "static" / "tg.html")
+
+
+@app.get("/dtmf.php")
+def dtmf_page():
+    return FileResponse(ROOT / "static" / "dtmf.html")
+
+
+@app.get("/admin.php")
+def admin_page():
+    return FileResponse(ROOT / "static" / "admin.html")
+
+
 @app.get("/api/status")
 def status():
     poll()
@@ -247,6 +302,7 @@ def status():
     official, custom, meta = talkgroup_sources()
     return {
         "config": read_conf(),
+        "summary": dashboard_summary(read_conf()),
         "events": list(events)[:r.get("event_limit", 80)],
         "heard": list(heard)[:r.get("heard_limit", 40)],
         "talkgroups": {**official, **custom},
