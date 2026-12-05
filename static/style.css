@@ -172,3 +172,14 @@
 .sidebar-dtmf-message:not(:empty){display:block}
 .sidebar-dtmf-message.error{background:#fff0f0;border:1px solid #c99;color:#990000}
 .sidebar-dtmf-message.success{background:#e8f5e9;border:1px solid #a5c9a8;color:#17652a}
+
+/* Globale DTMF-Schnellaktionen am unteren Rand jeder Seite */
+.dtmf-footer .quick-buttons{margin:0;display:flex;flex-wrap:wrap;gap:7px}
+.quick-button{background:var(--quick-button-color,#0000d8);color:var(--quick-button-text,#fff);border-color:var(--quick-button-color,#00008a);min-width:105px;min-height:38px;padding:7px 11px}
+.quick-button:hover{filter:brightness(1.12)}
+#quick-button-message:empty{display:none}
+#quick-button-message{margin:0;padding:5px 7px;font-size:11px}
+@media(max-width:600px){
+ .dtmf-footer .quick-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dtmf-footer .quick-button{width:100%;min-width:0;min-height:42px}
+}
