@@ -472,3 +472,6 @@
 
 /* EchoLink: aktuell sprechende Station hervorheben */
 .echo-station{display:inline-block;margin:2px;padding:2px 5px;border-radius:3px}.echo-station.speaking{background:#ffe08a;color:#7a2d00;font-weight:bold;outline:1px solid #d18b00}
+
+/* Compact source marker for EchoLink heard entries */
+.heard-source-badge{display:inline-block;margin-left:5px;padding:1px 4px;border-radius:3px;background:#dcecff;color:#164b82;border:1px solid #a9c9ed;font-size:9px;font-weight:bold;white-space:nowrap;vertical-align:1px}
