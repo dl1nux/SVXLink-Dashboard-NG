@@ -404,9 +404,20 @@ def parse(line):
         runtime["tg_active"] = current_tg
 
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
-        if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
+        if re.search(r"TRANSMITTER\\s+ON\\b|TX\\s+ON\\b|TX START|TRANSMITTING", up):
             runtime["repeater"] = "TX"
-        elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP|SQUELCH OPEN", up):
+            # EchoLink-Audio kommt am lokalen TX an. Ist genau eine Station
+            # verbunden, kann sie eindeutig zugeordnet werden. Bei mehreren
+            # Stationen nur mit stationsbezogenem Talk-Start-Ereignis.
+            speaker = active_echo_station if active_echo_station in stations else (
+                next(iter(stations)) if len(stations) == 1 else ""
+            )
+            if speaker:
+                heard.appendleft({
+                    "time": stamp, "callsign": speaker, "tg": "",
+                    "tg_name": "", "source": "EchoLink",
+                })
+        elif re.search(r"TRANSMITTER\\s+OFF\\b|TX\\s+OFF\\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
 
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
