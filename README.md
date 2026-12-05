@@ -293,6 +293,7 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 - `talkgroups.official_file`: lokal gespeicherte offizielle Talkgroup-Liste
 - `talkgroups.custom_file`: separat gespeicherte eigene Talkgroups
 - `talkgroups.metadata_file`: Zeitpunkt und Ergebnis des letzten erfolgreichen Imports
+- `refresh.status_seconds`: Aktualisierungsintervall des Dashboard-Status einschließlich Heard-Liste und EchoLink-Infobox in Sekunden (Standard jetzt 1 Sekunde; zulässig sind 0,5 bis 30 Sekunden)
 
 ### DTMF-Schnellaktionen konfigurieren
 Die DTMF-Schnellaktionen werden am unteren Rand der **Übersichtsseite** angezeigt. Auf den Unterseiten gibt es das DTMF-Eingabefeld in der Seitenleiste; die DTMF-Tastatur befindet sich zusätzlich auf `/dtmf`. Sie werden in `/etc/svxlink-dashboard/config.yaml` unter `dtmf.quick_buttons` festgelegt. Jede Taste hat eine Beschriftung (`label`) und einen DTMF-Code (`code`). Optional lassen sich Hintergrundfarbe (`color`) und Textfarbe (`text_color`) als Hex-Farben im Format `#RRGGBB` festlegen. Beispiel:
