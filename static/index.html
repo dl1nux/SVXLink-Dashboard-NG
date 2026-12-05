@@ -12,7 +12,7 @@
 <div class="admin-actions"><button data-action="restart-svxlink">SVXLink neu starten</button><button data-action="reboot">Pi neu starten</button><button data-action="shutdown" class="danger">Herunterfahren</button></div>
 <div class="admin-tg">
 <h3>Offizielle Talkgroups aktualisieren</h3><p class="muted">Lädt die aktuelle Liste von dashboard.fm-funknetz.de. Eigene Einträge bleiben dabei erhalten.</p>
-<button id="import-tgs">Offizielle Liste jetzt einlesen</button><span id="import-status" class="muted" aria-live="polite"></span>
+<button id="import-tgs">Offizielle Liste jetzt einlesen</button><button id="load-custom" class="secondary">Eigene Liste laden</button><span id="import-status" class="muted" aria-live="polite"></span>
 <h3>Eigene Talkgroup pflegen</h3><form id="custom-form"><input id="custom-id" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" placeholder="TG-ID" required><input id="custom-name" maxlength="120" placeholder="Name der Talkgroup" required><button type="submit">Speichern</button></form>
 <div id="custom-list"></div>
 </div></section>
