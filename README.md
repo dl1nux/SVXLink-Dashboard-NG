@@ -148,9 +148,26 @@ Alle installationsabhängigen Werte liegen in `/etc/svxlink-dashboard/config.yam
 - `svxlink.service_name`: systemd-Service
 - `dtmf.control_pty`: SVXLink-Control-PTY
 - `dtmf.talkgroup.prefix`: DTMF-Prefix (z. B. `91`)
+- `dtmf.quick_buttons`: frei belegbare Schnellwahltasten auf der DTMF-Seite (Beschriftung und DTMF-Code)
 - `talkgroups.official_file`: lokal gespeicherte offizielle Talkgroup-Liste
 - `talkgroups.custom_file`: separat gespeicherte eigene Talkgroups
 - `talkgroups.metadata_file`: Zeitpunkt und Ergebnis des letzten erfolgreichen Imports
+
+### Schnellwahltasten konfigurieren
+Die Schnellwahltasten auf der Seite `/dtmf` werden in `/etc/svxlink-dashboard/config.yaml` unter `dtmf.quick_buttons` festgelegt. Für jede Taste gibt es eine sichtbare Beschriftung (`label`) und den zu sendenden DTMF-Code (`code`). Beispiel:
+```yaml
+dtmf:
+  talkgroup:
+    start: "*"
+    prefix: "91"
+    suffix: "#"
+  quick_buttons:
+    - {label: "TG 262 Deutschland", code: "*91262#"}
+    - {label: "TG 91 Worldwide", code: "*9191#"}
+    - {label: "EchoLink", code: "2#"}
+    - {label: "Zurück", code: "##"}
+```
+Die Talkgroup-Codes folgen dem Schema `start + prefix + TG-ID + suffix`; andere DTMF-Funktionen können als beliebige gültige Sequenz eingetragen werden. Erlaubte Zeichen sind `0-9`, `A-D`, `*` und `#`, maximal 48 Zeichen. Die Schnellwahltasten werden aus der Konfiguration geladen; nach dem Bearbeiten der Datei die Seite neu laden (ein Dienstneustart ist normalerweise nicht nötig). Die Konfiguration muss gültiges YAML bleiben und die Einrückung ist wichtig.
 
 Im Adminbereich kann die offizielle Liste auf Abruf aktualisiert und können eigene Talkgroups hinzugefügt oder gelöscht werden. Ein fehlgeschlagener Download verändert die bisherige offizielle Liste nicht. Bei gleicher TG-ID hat der eigene Eintrag Vorrang. Der Import erwartet die PHP-Array-Zuordnungen aus der genannten Quelle; falls deren Format geändert wird, meldet der Import einen Fehler und behält den letzten Datenstand.
 
