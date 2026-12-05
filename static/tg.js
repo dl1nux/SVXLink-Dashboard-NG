@@ -1,1 +1,29 @@
-let credential=null;async function authFetch(url,opt){if(!credential){const u=prompt("Admin-Benutzer");if(u===null)throw Error("Abgebrochen");const p=prompt("Admin-Passwort");if(p===null)throw Error("Abgebrochen");credential="Basic "+btoa(u+":"+p)}opt.headers={...(opt.headers||{}),Authorization:credential};let r=await fetch(url,opt);if(r.status===401){credential=null;throw Error("Anmeldung fehlgeschlagen")}return r}let statusData=null;function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}async function load(){try{const r=await fetch("/api/status");statusData=await r.json();render()}catch(e){$("msg").textContent="Backend nicht erreichbar"}}function render(){const q=$("search").value.toLowerCase(),t=statusData.talkgroups||{};const entries=Object.entries(t).sort((a,b)=>Number(a[0])-Number(b[0])).filter(([id,n])=>(id+" "+n).toLowerCase().includes(q));$("tgs").innerHTML=entries.map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+'</span><button data-tg="'+esc(id)+'">Aufrufen</button></div>').join("")||'<div class="data-row">Keine Treffer</div>';const m=statusData.talkgroup_sources||{};$("tgmeta").textContent=entries.length+" angezeigt · "+(m.official_count||0)+" offiziell · "+(m.custom_count||0)+" eigene"}$("search").oninput=()=>statusData&&render();$("tgs").onclick=async e=>{const b=e.target.closest("[data-tg]");if(!b)return;const t=statusData.dtmf.talkgroup;try{const r=await authFetch("/api/dtmf",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:t.start+t.prefix+b.dataset.tg+t.suffix})});if(!r.ok)throw Error("DTMF-Aktion nicht autorisiert oder fehlgeschlagen");$("msg").textContent="Talkgroup "+b.dataset.tg+" wurde an SVXLink übergeben."}catch(err){$("msg").textContent=err.message}};load();setInterval(load,5000);
+let statusData=null;
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){
+ try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("Status-API HTTP "+r.status);statusData=await r.json();render()}
+ catch(e){$("msg").textContent="Backend nicht erreichbar: "+e.message}
+}
+function render(){
+ const q=$("search").value.toLowerCase(),t=statusData.talkgroups||{};
+ const entries=Object.entries(t).sort((a,b)=>Number(a[0])-Number(b[0])).filter(([id,n])=>(id+" "+n).toLowerCase().includes(q));
+ $("tgs").innerHTML=entries.map(([id,n])=>'<div class="data-row"><span><b>'+esc(id)+'</b> — '+esc(n)+'</span><button data-tg="'+esc(id)+'">Aufrufen</button></div>').join("")||'<div class="data-row">Keine Treffer</div>';
+ const m=statusData.talkgroup_sources||{};
+ $("tgmeta").textContent=entries.length+" angezeigt · "+(m.official_count||0)+" offiziell · "+(m.custom_count||0)+" eigene";
+}
+$("search").oninput=()=>statusData&&render();
+$("tgs").onclick=async e=>{
+ const b=e.target.closest("[data-tg]");if(!b)return;
+ const t=statusData?.dtmf?.talkgroup||{};
+ const code=String(t.start??"*")+String(t.prefix??"")+b.dataset.tg+String(t.suffix??"#");
+ try{
+  b.disabled=true;
+  const r=await fetch("/api/dtmf",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+  let d={};try{d=await r.json()}catch{}
+  if(!r.ok)throw Error(d.detail||"DTMF-Aktion fehlgeschlagen");
+  $("msg").textContent="Talkgroup "+b.dataset.tg+" wurde an SVXLink übergeben.";
+  $("msg").className="notice success";
+ }catch(err){$("msg").textContent=err.message;$("msg").className="notice error"}
+ finally{b.disabled=false}
+};
+load();setInterval(load,5000);
