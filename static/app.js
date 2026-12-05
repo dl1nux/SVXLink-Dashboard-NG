@@ -62,7 +62,8 @@ function renderHeardList(items){
   const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
   const tg=String(h.tg||"").trim();
   const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
-  return '<tr><td>'+esc(h.time)+'</td><td>'+link+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
+  const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge">EchoLink</span>':"";
+  return '<tr><td>'+esc(h.time)+'</td><td>'+link+sourceBadge+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
 }
 const heardToggle=$("heard-view-toggle");
