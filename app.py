@@ -537,6 +537,32 @@ def admin_pty(_: str = Depends(require_admin)):
     }
 
 
+UPDATE_STATUS = Path("/var/lib/svxlink-dashboard/update-status.json")
+UPDATE_SCRIPT = Path("/usr/local/sbin/svxlink-dashboard-update")
+
+
+@app.get("/api/admin/update")
+def dashboard_update_status(_: str = Depends(require_admin)):
+    status = read_json(UPDATE_STATUS, {"state": "idle", "message": "Noch kein Update ausgeführt."})
+    return status if isinstance(status, dict) else {"state": "idle", "message": "Kein Update-Status verfügbar."}
+
+
+@app.post("/api/admin/update")
+def start_dashboard_update(_: str = Depends(require_admin)):
+    if not UPDATE_SCRIPT.is_file():
+        raise HTTPException(503, "Update-Skript fehlt. Bitte Installation gemäß README aktualisieren.")
+    current = read_json(UPDATE_STATUS, {})
+    if isinstance(current, dict) and current.get("state") in ("checking", "updating", "restarting"):
+        raise HTTPException(409, "Ein Dashboard-Update läuft bereits.")
+    try:
+        subprocess.Popen(["sudo", "-n", str(UPDATE_SCRIPT)], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, close_fds=True)
+    except OSError as exc:
+        raise HTTPException(503, f"Update konnte nicht gestartet werden: {exc}") from exc
+    return {"ok": True, "state": "checking", "message": "Update wurde gestartet."}
+
+
 @app.get("/api/admin/talkgroups")
 def admin_talkgroups(_: str = Depends(require_admin)):
     official, custom, meta = talkgroup_sources()
