@@ -148,3 +148,11 @@
 }
 
 .diagnostic.info{background:#e8f2ff;border-color:#9bb8dc;color:#174b7d}
+
+/* Compact DTMF command entry in the shared information sidebar */
+.sidebar-dtmf form{display:flex;gap:4px;padding:5px;background:#ffffe9}
+.sidebar-dtmf input{width:0;min-width:0;flex:1 1 auto;padding:5px 4px;font-size:12px}
+.sidebar-dtmf button{flex:0 0 auto;padding:5px 8px;font-size:11px}
+@media(max-width:1000px){
+ .sidebar-dtmf form{max-width:100%}
+}
