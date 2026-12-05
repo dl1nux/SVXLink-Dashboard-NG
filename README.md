@@ -200,6 +200,20 @@ git pull
 sudo systemctl restart svxlink-dashboard
 ```
 
+Wenn ein Update Dateien unter `deploy/` für das DTMF-PTY oder die systemd-Unit ändert, müssen diese Dateien zusätzlich in ihre Systempfade installiert werden; `git pull` kopiert sie nicht automatisch. Für das hier dokumentierte PTY-Setup lauten die Installationsbefehle:
+
+```bash
+sudo install -o root -g root -m 0644 deploy/svxlink-dashboard.service /etc/systemd/system/svxlink-dashboard.service
+sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-tmpfiles.conf /etc/tmpfiles.d/svxlink-dtmf.conf
+sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-cleanup /usr/local/sbin/svxlink-dtmf-pty-cleanup
+sudo install -o root -g root -m 0755 deploy/svxlink-dtmf-pty-permissions /usr/local/sbin/svxlink-dtmf-pty-permissions
+sudo install -o root -g root -m 0644 deploy/svxlink-dtmf-pty.conf /etc/systemd/system/svxlink.service.d/dtmf-pty.conf
+sudo systemctl daemon-reload
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/svxlink-dtmf.conf
+sudo systemctl restart svxlink
+sudo systemctl restart svxlink-dashboard
+```
+
 Falls Git meldet, dass `.git/FETCH_HEAD` nicht geschrieben werden kann, stimmen die Eigentümer-/Schreibrechte des Repositorys noch nicht. Den oben gezeigten `chown`- und `chmod`-Block erneut ausführen. Nicht `sudo git pull` verwenden: `root` hat eine separate Git-Konfiguration und benötigt eine eigene `safe.directory`-Freigabe.
 
 Wichtig: **Keinen pauschalen `chmod 640` auf alle Dateien anwenden.** Das entfernt Ausführungsrechte von `venv/bin/uvicorn` und anderen Programmen und führt zum systemd-Fehler `203/EXEC`. Verwende zur Reparatur ausschließlich `sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard`; dieser Modus erhält vorhandene Ausführungsrechte. Die Rechteänderung betrifft ausschließlich das Programmverzeichnis. Die Laufzeitdaten und Zugangsdaten bleiben getrennt:
