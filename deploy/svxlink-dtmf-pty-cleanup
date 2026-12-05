@@ -1,16 +1,26 @@
 #!/bin/bash
-# Entfernt einen veralteten DTMF-Link vor dem SVXLink-Start.
-# Nur den erwarteten Link auf ein PTY unter /dev/pts entfernen.
+# Entfernt veraltete DTMF-Links vor dem SVXLink-Start.
+# Nur Links entfernen, deren Ziel ein PTY unter /dev/pts/ ist.
 
-LINK="/run/svxlink-dtmf/simplex_dtmf_ctrl"
+LINK="/run/svxlink-dtmf/dtmf_ctrl"
+LEGACY_LINK="/run/svxlink-dtmf/simplex_dtmf_ctrl"
 
-if [ -L "$LINK" ]; then
-    TARGET=$(readlink "$LINK")
-    if [[ "$TARGET" =~ ^/dev/pts/[0-9]+$ ]]; then
-        rm -f -- "$LINK"
-    else
-        logger -t svxlink-dtmf-pty "Unerwartetes Link-Ziel beim Cleanup: $TARGET"
+remove_pty_link() {
+    local path="$1"
+    if [ -L "$path" ]; then
+        local target
+        target=$(readlink "$path")
+        if [[ "$target" =~ ^/dev/pts/[0-9]+$ ]]; then
+            rm -f -- "$path"
+            logger -t svxlink-dtmf-pty "Veralteten PTY-Link entfernt: $path"
+        else
+            logger -t svxlink-dtmf-pty "Unerwartetes Link-Ziel beim Cleanup von $path: $target"
+        fi
     fi
-fi
+}
+
+remove_pty_link "$LINK"
+# Beim Umstieg vom alten Namen einen eventuell verbliebenen Link sicher entfernen.
+remove_pty_link "$LEGACY_LINK"
 
 exit 0
