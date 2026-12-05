@@ -152,13 +152,15 @@ def read_conf():
     p = Path(config().get("svxlink", {}).get("config_file", "/etc/svxlink/svxlink.conf"))
     out = {"sections": {}, "callsign": ""}
     section = None
-    if not p.is_file():
-        return {**out, "error": f"Konfigurationsdatei nicht gefunden: {p}"}
     try:
+        p.stat()
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return {**out, "error": f"Konfigurationsdatei nicht gefunden: {p}"}
+    except PermissionError as exc:
+        return {**out, "error": f"Keine Leseberechtigung für svxlink.conf ({p}): {exc}"}
     except OSError as exc:
-        reason = "Zugriff verweigert" if isinstance(exc, PermissionError) else str(exc)
-        return {**out, "error": f"Konfigurationsdatei kann nicht gelesen werden ({p}): {reason}"}
+        return {**out, "error": f"Konfigurationsdatei kann nicht gelesen werden ({p}): {exc}"}
     for raw in lines:
         s = raw.strip()
         if not s or s.startswith(("#", ";")):
@@ -222,11 +224,12 @@ def sysinfo():
 def logfile():
     p = Path(config().get("svxlink", {}).get("log_file", "/var/log/svxlink"))
     try:
-        if p.is_file():
-            return p
+        st = p.stat()
         if p.is_dir():
             files = [x for x in p.iterdir() if x.is_file()]
             return max(files, key=lambda x: x.stat().st_mtime) if files else None
+        if p.is_file():
+            return p
         return None
     except PermissionError as exc:
         raise PermissionError(f"Kein Leserecht auf SVXLink-Logpfad {p}: {exc}") from exc
