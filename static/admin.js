@@ -80,4 +80,26 @@ document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
  }catch(e){alert("Systemaktion fehlgeschlagen:\\n"+e.message)}
  finally{b.disabled=false}
 });
+
+const updateButton=$("dashboard-update"),updateStatus=$("dashboard-update-status");
+let updatePoll=null;
+function showUpdateStatus(d){
+ if(!updateStatus)return;
+ const labels={idle:"Noch kein Update ausgeführt.",checking:"Prüfe GitHub …",updating:"Neue Version wird installiert …",restarting:"Update installiert; Dienst startet neu …",success:d.message||"Update erfolgreich.",error:d.message||"Update fehlgeschlagen."};
+ let text=labels[d.state]||d.message||"Status unbekannt";
+ if(d.current_commit)text+=" · Commit "+d.current_commit.slice(0,7);
+ if(d.updated_at)text+=" · "+new Date(d.updated_at).toLocaleString();
+ updateStatus.textContent=text;
+ updateStatus.className=d.state==="error"?"error":d.state==="success"?"success":"muted";
+ if(updateButton)updateButton.disabled=["checking","updating","restarting"].includes(d.state);
+}
+async function refreshUpdateStatus(){try{const d=await req("/api/admin/update");showUpdateStatus(d);return d}catch(e){if(updateStatus)updateStatus.textContent=e.message;return null}}
+async function pollUpdate(){const d=await refreshUpdateStatus();if(d&&["checking","updating","restarting"].includes(d.state))updatePoll=setTimeout(pollUpdate,2500)}
+if(updateButton)updateButton.onclick=async()=>{
+ if(!confirm("Nach einer neuen Dashboard-Version auf GitHub suchen und diese installieren?"))return;
+ updateButton.disabled=true;if(updateStatus)updateStatus.textContent="Update wird gestartet …";
+ try{await req("/api/admin/update",{method:"POST",body:"{}"});if(updatePoll)clearTimeout(updatePoll);pollUpdate()}
+ catch(e){if(updateStatus)updateStatus.textContent=e.message;updateButton.disabled=false}
+};
+refreshUpdateStatus().then(d=>{if(d&&["checking","updating","restarting"].includes(d.state))pollUpdate()});
 load();
