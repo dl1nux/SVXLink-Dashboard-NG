@@ -33,6 +33,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 events = deque(maxlen=200)
 heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
+active_echo_station = ""
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
@@ -445,7 +446,7 @@ def parse(line):
         stations[callsign] = name or callsign
 
     qso_state = re.search(
-        r"^\s*([A-Z0-9-]{3,16}):\s+EchoLink\s+QSO\s+state\s+changed\s+to\s+(CONNECTED|DISCONNECTED|CONNECTION\s+LOST)\b",
+        r"\b([A-Z0-9-]{3,16}):\s+EchoLink\s+QSO\s+state\s+changed\s+to\s+(CONNECTED|DISCONNECTED|CONNECTION\s+LOST|BYE_RECEIVED|BYE_SENT)\b",
         line, re.I,
     )
     if qso_state:
@@ -454,7 +455,24 @@ def parse(line):
             stations.setdefault(callsign, callsign)
         else:
             stations.pop(callsign, None)
+            if active_echo_station == callsign:
+                active_echo_station = ""
 
+    # Stationsbezogene Sprach-/Sendeereignisse, sofern sie im Log vorhanden sind.
+    talk_start = re.search(
+        r"\b([A-Z0-9-]{3,16}):\s+(?:Starting transmission|Start(?:ing)? talk(?:ing)?|is transmitting|talker start)\b",
+        line, re.I,
+    )
+    talk_stop = re.search(
+        r"\b([A-Z0-9-]{3,16}):\s+(?:Stopping transmission|Stop(?:ping)? talk(?:ing)?|transmission ended|talker stop)\b",
+        line, re.I,
+    )
+    if talk_start:
+        candidate = talk_start.group(1).upper()
+        if candidate in stations:
+            active_echo_station = candidate
+    elif talk_stop and talk_stop.group(1).upper() == active_echo_station:
+        active_echo_station = ""
     accepted = re.search(r"^\s*([A-Z0-9-]{3,16}):\s+Accepting\s+connection\b", line, re.I)
     if accepted:
         stations.setdefault(accepted.group(1).upper(), accepted.group(1).upper())
@@ -545,7 +563,7 @@ def status():
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
-        "echolink": {"connected": bool(stations), "stations": [
+        "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
         "system": sysinfo(), "dtmf": c.get("dtmf", {}),
