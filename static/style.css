@@ -294,3 +294,9 @@
   .nav{order:-2;width:100%;margin-bottom:2px}
   .sidebar{order:-1;width:100%}
 }
+
+/* TG status: wrap only after commas; keep every complete TG incl. + / ++ intact. */
+.tg-state .tg-line strong{overflow-wrap:normal;word-break:normal;white-space:normal;hyphens:none}
+.tg-state .tg-status-token{display:inline-block;white-space:nowrap;word-break:keep-all}
+@media(min-width:1001px){.heard-panel{min-height:460px}}
+@media(max-width:1000px){.heard-panel{min-height:0}}
