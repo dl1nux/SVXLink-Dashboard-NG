@@ -65,6 +65,7 @@ else
   [[ -z "$(runuser -u "$USER" -- git -C "$SOURCE_DIR" status --porcelain)" ]] || fail "Das Quellverzeichnis enthält lokale Änderungen."
   log "Übernehme das bereits geklonte Repository lokal nach $APP."
   runuser -u "$USER" -- git clone --local --branch main "$SOURCE_DIR" "$APP"
+  runuser -u "$USER" -- git -C "$APP" remote set-url origin "$REPO"
  else
   log "Klone Repository nach $APP."
   runuser -u "$USER" -- git clone --branch main "$REPO" "$APP"
