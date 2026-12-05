@@ -109,8 +109,8 @@ Bei einer bestehenden Installation einmalig ausführen:
 
 ```bash
 sudo chown -R pi:svxlink-dashboard /opt/svxlink-dashboard
-sudo find /opt/svxlink-dashboard -type d -exec chmod 2750 {} \\;
 sudo chmod -R u+rwX,g+rX,o-rwx /opt/svxlink-dashboard
+sudo find /opt/svxlink-dashboard -type d -exec chmod g+s {} +
 git config --global --add safe.directory /opt/svxlink-dashboard
 ```
 
