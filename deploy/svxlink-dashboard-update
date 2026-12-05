@@ -17,8 +17,10 @@ if new:data["current_commit"]=new
 fd,tmp=tempfile.mkstemp(prefix=".update-",dir=os.path.dirname(path))
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as f:
-  json.dump(data,f,ensure_ascii=False);f.write("\\n");f.flush();os.fsync(f.fileno())
- os.chmod(tmp,0o640);os.chown(tmp,-1,grp.getgrnam("svxlink-dashboard").gr_gid)\n os.replace(tmp,path)
+  json.dump(data,f,ensure_ascii=False);f.write("\n");f.flush();os.fsync(f.fileno())
+ os.chmod(tmp,0o640)
+ os.chown(tmp,-1,grp.getgrnam("svxlink-dashboard").gr_gid)
+ os.replace(tmp,path)
 except Exception:
  try:os.unlink(tmp)
  except OSError:pass
@@ -43,7 +45,10 @@ BEFORE="$("${GIT[@]}" rev-parse HEAD)"
 "${GIT[@]}" fetch --prune origin "$BRANCH" || fail "GitHub nicht erreichbar oder git fetch fehlgeschlagen."
 "${GIT[@]}" merge-base --is-ancestor HEAD "origin/$BRANCH" || fail "Kein Fast-Forward möglich; lokaler Branch weicht ab."
 TARGET="$("${GIT[@]}" rev-parse "origin/$BRANCH")"
-if [[ "$BEFORE" == "$TARGET" ]]; then write_state success "Dashboard ist bereits aktuell." "$BEFORE" "$BEFORE";exit 0;fi
+if [[ "$BEFORE" == "$TARGET" ]]; then
+ write_state success "Dashboard ist bereits aktuell." "$BEFORE" "$BEFORE"
+ exit 0
+fi
 OLD_REQ="$("${GIT[@]}" rev-parse "$BEFORE:requirements.txt" 2>/dev/null || true)"
 NEW_REQ="$("${GIT[@]}" rev-parse "$TARGET:requirements.txt" 2>/dev/null || true)"
 write_state updating "Neue Version wird heruntergeladen." "$BEFORE" "$TARGET"
@@ -56,4 +61,5 @@ fi
 write_state restarting "Update installiert; Dashboard-Dienst wird neu gestartet." "$BEFORE" "$AFTER"
 sleep 2
 /bin/systemctl restart svxlink-dashboard || fail "Dashboard-Dienst konnte nicht neu gestartet werden."
-write_state success "Dashboard erfolgreich aktualisiert." "$BEFORE" "$AFTER"\nlogger -t svxlink-dashboard-update -- "Update erfolgreich: $BEFORE -> $AFTER"
+write_state success "Dashboard erfolgreich aktualisiert." "$BEFORE" "$AFTER"
+logger -t svxlink-dashboard-update -- "Update erfolgreich: $BEFORE -> $AFTER"
