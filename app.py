@@ -559,13 +559,15 @@ def start_dashboard_update(_: str = Depends(require_admin)):
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
     try:
-        subprocess.Popen(
+        launched = subprocess.run(
             ["sudo", "-n", "/usr/bin/systemd-run", "--unit=svxlink-dashboard-update",
              "--collect", str(UPDATE_SCRIPT)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True, close_fds=True,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15, check=False,
         )
-    except OSError as exc:
+        if launched.returncode != 0:
+            detail = (launched.stderr or launched.stdout or f"Exit-Code {launched.returncode}").strip()
+            raise RuntimeError(detail)
+    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
         write_json_atomic(UPDATE_STATUS, {"state": "error", "message": str(exc)})
         raise HTTPException(503, f"Update konnte nicht gestartet werden: {exc}") from exc
     return {"ok": True, "state": "checking", "message": "Update wurde gestartet."}
