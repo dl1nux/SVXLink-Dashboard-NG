@@ -108,7 +108,7 @@ if (settingsImport && settingsFile) {
    if (!payload || payload.format !== "svxlink-dashboard-personal-settings" || payload.schema_version !== 1 || !Array.isArray(payload.quick_buttons) || !payload.custom_talkgroups || typeof payload.custom_talkgroups !== "object" || Array.isArray(payload.custom_talkgroups)) throw Error("Die Datei ist kein gültiger SVXLink-Dashboard-Einstellungenexport.");
    const buttonCount = payload.quick_buttons.length, tgCount = Object.keys(payload.custom_talkgroups).length;
    if (buttonCount > 30 || tgCount > 1000) throw Error("Die Datei enthält zu viele Einträge.");
-   const ok = confirm("Import aus " + file.name + "?\\n\\n" + buttonCount + " DTMF-Schnellwahltasten\\n" + tgCount + " eigene Talkgroups\\n\\nDie aktuell gespeicherten eigenen Einstellungen werden vollständig ersetzt. Offizielle Talkgroups und SVXLink-Konfiguration bleiben unverändert.");
+   const ok = confirm("Import aus " + file.name + "?\n\n" + buttonCount + " DTMF-Schnellwahltasten\n" + tgCount + " eigene Talkgroups\n\nDie aktuell gespeicherten eigenen Einstellungen werden vollständig ersetzt. Offizielle Talkgroups und SVXLink-Konfiguration bleiben unverändert.");
    if (!ok) return;
    settingsImport.disabled = true; settingsMessage.textContent = "Einstellungen werden importiert …"; settingsMessage.className = "notice";
    const result = await req("/api/admin/settings/import", {method:"POST", body:JSON.stringify(payload)});
@@ -154,7 +154,7 @@ document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
  try{
   const d=await req("/api/admin/"+b.dataset.action,{method:"POST",body:"{}"});
   // Successful system actions intentionally stay silent; errors remain visible.
- }catch(e){alert("Systemaktion fehlgeschlagen:\\n"+e.message)}
+ }catch(e){alert("Systemaktion fehlgeschlagen:\n"+e.message)}
  finally{b.disabled=false}
 });
 
