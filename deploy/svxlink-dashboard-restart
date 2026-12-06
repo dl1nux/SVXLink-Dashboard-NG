@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fixed-purpose root helper: schedule a dashboard service restart after the
+# current API request has had time to return to the browser.
+set -Eeuo pipefail
+exec /usr/bin/systemd-run --quiet --on-active=2s --unit=svxlink-dashboard-restart --collect /bin/systemctl restart svxlink-dashboard
