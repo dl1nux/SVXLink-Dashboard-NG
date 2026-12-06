@@ -460,16 +460,18 @@ def parse(line):
             # EchoLink-Audio kommt am lokalen TX an. Ist genau eine Station
             # verbunden, kann sie eindeutig zugeordnet werden. Bei mehreren
             # Stationen nur mit stationsbezogenem Talk-Start-Ereignis.
-            speaker = active_echo_station if active_echo_station in stations else (
-                next(iter(stations)) if len(stations) == 1 else ""
-            )
+            # EchoLink nur zuordnen, wenn ein stationsbezogenes Talk-Start-Ereignis
+            # diese Station tatsächlich als Sprecher markiert hat. Eine einzelne
+            # verbundene Station reicht nicht als Beweis: Das lokale Funkgerät kann
+            # gleichzeitig senden und dasselbe Rufzeichen verwenden.
+            speaker = active_echo_station if active_echo_station in stations else ""
             if speaker:
                 active_echo_station = speaker
                 heard.appendleft({
                     "time": stamp, "callsign": speaker, "tg": "",
                     "tg_name": "", "source": "EchoLink",
                 })
-            elif not stations and station_callsign:
+            elif station_callsign:
                 active_heard_station = station_callsign.upper()
                 heard.appendleft({
                     "time": stamp, "callsign": station_callsign.upper(), "tg": current_tg,
