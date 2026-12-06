@@ -261,6 +261,7 @@ Wichtige Einstellungen:
 - dtmf.control_pty: auto liest DTMF_CTRL_PTY aus den konfigurierten Logics; ein absoluter Pfad überschreibt die automatische Ermittlung.
 - dtmf.talkgroup.prefix, start und suffix: bilden den DTMF-Code zur Talkgroup-Auswahl.
 - refresh.status_seconds: Aktualisierung von Status, Heard-Liste und EchoLink (Standard 1 Sekunde; gültig 0,5 bis 30 Sekunden).
+- refresh.history_days: Beim Start rückwärts ermittelte Log-Historie, die eingelesen wird (Standard 3 Tage; gültig 1 bis 365 Tage). Ältere Logzeilen werden bereits beim Start übersprungen; neue Ereignisse werden danach fortlaufend verarbeitet.
 - refresh.system_info_seconds: Aktualisierungsintervall der Systeminformationen.
 - system_actions: schaltet Systemaktionen im Adminbereich ein oder aus.
 
