@@ -509,17 +509,22 @@ def parse(line):
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
         own_call = station_callsign.strip().upper()
+        # SVXLink kann das eigene Rufzeichen im Reflector-Talker mit einem
+        # lokalen Suffix melden (z. B. DL1NUX-BS). Für den Abgleich daher
+        # den Teil vor Bindestrich/Raute verwenden.
+        callsign_base = re.split(r"[-#]", callsign, maxsplit=1)[0]
+        own_call_base = re.split(r"[-#]", own_call, maxsplit=1)[0]
         # Bei TG-Betrieb kann derselbe lokale Sendevorgang zusätzlich als
         # Reflector-Talker erscheinen. Eigene Station nicht doppelt erfassen;
         # außerdem einen bereits im selben Log-Zeitstempel erfassten lokalen
         # Funk-/EchoLink-Eintrag nicht nochmals als unmarkierten TG-Eintrag anlegen.
         already_tracked_local = any(
-            str(item.get("callsign", "")).strip().upper() == callsign
+            re.split(r"[-#]", str(item.get("callsign", "")).strip().upper(), maxsplit=1)[0] == callsign_base
             and str(item.get("time", "")) == stamp
             and item.get("source") in ("Funk", "EchoLink")
             for item in list(heard)[:20]
         )
-        if callsign != own_call and not already_tracked_local:
+        if callsign_base != own_call_base and not already_tracked_local:
             if not current_tg or current_tg == "0" or tg == current_tg:
                 active_heard_station = callsign
             heard.appendleft({
