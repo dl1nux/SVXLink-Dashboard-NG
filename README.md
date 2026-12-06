@@ -8,7 +8,7 @@ Außerdem waren die alten Dashboards programmiertechnisch stark überfrachtet un
 
 Ich habe versucht, die eigentlichen Funktionalitäten des Dashboards und auch das gewohnte Aussehen zu erhalten, da ich und viele andere sich daran gewöhnt hatten. Das Dashboard wurde jedoch von Grund auf neu entwickelt. Es basiert nicht mehr auf PHP, sondern verwendet Python im Backend sowie HTML, CSS und JavaScript im Frontend.
 
-Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz.
+Das Dashboard ist für die Verwendung mit dem FM-Funknetz und im deutschen Sprachraum optimiert, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz. Eine Übersetzung in andere Sprachen ist derzeit nicht vorgesehen.
 
 ### Bekannte Funktionalitäten im Überblick
 
