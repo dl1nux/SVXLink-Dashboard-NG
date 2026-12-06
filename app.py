@@ -514,8 +514,14 @@ def parse(line):
             message = line[syslog_stamp.end():] if syslog_stamp else line
             cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", message.upper())
             if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
-                heard.appendleft({"time": stamp, "callsign": cm.group(1), "tg": current_tg,
-                                  "tg_name": tgs().get(current_tg, "")})
+                callsign = cm.group(1)
+                if local_station_active:
+                    active_heard_station = callsign
+                    heard.appendleft({"time": stamp, "callsign": callsign, "tg": current_tg,
+                                      "tg_name": tgs().get(current_tg, ""), "source": "Local"})
+                else:
+                    heard.appendleft({"time": stamp, "callsign": callsign, "tg": current_tg,
+                                      "tg_name": tgs().get(current_tg, "")})
 
     # EchoLink-Verbindungen gezielt aus den tatsächlichen SVXLink-Logformaten lesen.
     # Die allgemeine Rufzeichen-Suche würde Zeitstempel wie "2026" fehlinterpretieren.
