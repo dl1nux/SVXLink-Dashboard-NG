@@ -91,7 +91,7 @@ def admin_session_valid(token: str | None) -> bool:
     revoked = read_json(ADMIN_REVOKED_SESSIONS, {})
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     if not isinstance(revoked, dict):
-        return True
+        return False
     now = int(datetime.now(timezone.utc).timestamp())
     return int(revoked.get(token_hash, 0) or 0) <= now
 
