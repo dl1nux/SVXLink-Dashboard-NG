@@ -466,7 +466,8 @@ def parse(line):
         # Rufzeichen (z. B. DL1NUX-BS), damit keine Doppelzeile entsteht.
         was_closed = not active_rf_squelch
         active_rf_squelch = True
-        if was_closed and current_tg in ("", "0") and station_callsign:
+        if (was_closed and current_tg in ("", "0")
+                and runtime.get("reflector") != "Verbunden" and station_callsign):
             heard.appendleft({
                 "time": stamp, "callsign": station_callsign.upper(), "tg": "0",
                 "tg_name": tgs().get("0", ""), "source": "RF",
@@ -508,6 +509,13 @@ def parse(line):
     if talker:
         callsign = talker.group(2).upper()
         tg = talker.group(1)
+        # Ein Reflector-Talker-Ereignis bestätigt Reflector-Betrieb. Bereits
+        # angezeigte lokale TG-0-Einträge passen in diesem Betriebszustand
+        # nicht zur gewünschten Heard-Darstellung und werden ausgeblendet.
+        heard_copy = list(heard)
+        for item in heard_copy:
+            if (item.get("source") == "RF" and str(item.get("tg", "")) == "0"):
+                heard.remove(item)
         # Die eigene Station wird separat und quellenbezogen über Squelch (Funk)
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
