@@ -91,9 +91,51 @@ Nach erfolgreicher Installation das Dashboard im Browser öffnen:
 - http://RASPBERRY-PI-IP/
 - Administration: /admin
 
+### Umstieg von einem bestehenden PHP-Dashboard
+
+Der Installer kann neben einem vorhandenen PHP-Dashboard installiert werden. Er löscht weder Dateien unter `/var/www/html` noch deaktiviert er bestehende Apache-Sites oder entfernt PHP automatisch. Plane den Wechsel deshalb in diesen Schritten:
+
+1. **Bestehende Installation prüfen.** Ermittle zuerst die aktiven Apache-Sites und den tatsächlich verwendeten DocumentRoot:
+   ```bash
+   sudo apache2ctl -S
+   ls -l /etc/apache2/sites-enabled/
+   ```
+   Prüfe außerdem, ob unter `/var/www/html` wirklich nur das alte Dashboard liegt. Das Verzeichnis kann weitere Webseiten oder Dateien enthalten.
+2. **Altes Dashboard entfernen (nur wenn es dort ausschließlich liegt).** Entferne nur die Dateien des alten Dashboards. Lösche nicht pauschal `/var/www/html`, wenn dort noch andere Inhalte gebraucht werden. Der neue Installer benötigt dieses Verzeichnis nicht.
+3. **PHP optional entfernen.** Das neue Dashboard benötigt kein PHP. Wenn auf dem Raspberry Pi keine andere PHP-Anwendung mehr läuft, kannst du das bisherige Apache-PHP-Modul deaktivieren und die installierten PHP-Pakete entfernen. Prüfe zuerst die tatsächlich installierten Pakete:
+   ```bash
+   dpkg -l | grep -i php
+   ```
+   Deaktiviere das angezeigte Apache-Modul mit dessen exaktem Versionsnamen, zum Beispiel `sudo a2dismod php8.4`, und lade Apache neu. Entferne anschließend nur die in der Paketliste tatsächlich installierten PHP-Pakete, indem du ihre Namen einzeln an `sudo apt purge` übergibst. **Keine Wildcards wie `'php*'` verwenden.** PHP nicht entfernen, wenn andere Webseiten es noch benötigen. `apt autoremove` ist für die Dashboard-Installation nicht erforderlich.
+4. **Neues Dashboard installieren.** Folge der Schnellinstallation und dem Prüfmodus weiter oben. Der Installer richtet einen eigenen Backend-Dienst und einen Apache-vHost ein. Er ändert weder die originale `/etc/svxlink/svxlink.conf` noch den Apache-Benutzer. Auf Raspberry Pi OS ist Apache normalerweise `www-data`; falls die vorhandene Installation bewusst einen anderen Apache-Benutzer verwendet, wird dieser vom Installer nicht automatisch umgestellt.
+5. **Apache-Zieladresse beachten.** Bei der Abfrage `Apache-ServerName` den Hostnamen oder die IP-Adresse eingeben, die später im Browser verwendet wird. Wenn du das Dashboard beispielsweise über `http://10.0.0.100/` aufrufst, gib `10.0.0.100` ein und nicht den Standardwert `hotspot`.
+6. **Alte Apache-Site gegebenenfalls gezielt deaktivieren.** Der Installer lässt bestehende Sites absichtlich aktiv. Wenn `apache2ctl -S` zeigt, dass `000-default.conf` als Standard-vHost vor dem Dashboard ausgewählt wird, und diese Standardseite nicht mehr gebraucht wird, deaktiviere nur diese Site:
+   ```bash
+   sudo a2dissite 000-default
+   sudo apache2ctl configtest
+   sudo systemctl reload apache2
+   ```
+   Bei einer anderen alten Dashboard-Site verwende deren tatsächlichen Namen aus `sites-enabled`. Nicht pauschal alle Apache-Sites deaktivieren.
+
+Die DTMF-PTY-Einrichtung ist ein eigener Schritt. Beachte dazu den Abschnitt **DTMF einmalig aktivieren**. Für den normalen Dashboard-Start ist kein Neustart von SVXLink erforderlich; starte SVXLink nur neu, wenn du dessen DTMF-Konfiguration tatsächlich geändert hast. Eine kurze Funkunterbrechung ist dann möglich.
+
 ### DTMF einmalig aktivieren
 
-Der Installer richtet die nötigen PTY-Hilfsdateien und systemd-Hooks ein. Damit SVXLink den erwarteten PTY-Pfad verwendet, muss im aktiven Logic-Abschnitt von /etc/svxlink/svxlink.conf stehen:
+**Wichtig bei der Umstellung von einem älteren Dashboard:** Ein vorhandener Eintrag wie `DTMF_CTRL_PTY=/dev/shm/simplex_dtmf_ctrl` wird vom Installer absichtlich nicht überschrieben. Nach der Neuinstallation muss dieser alte Pfad im aktiven Logic-Abschnitt der SVXLink-Konfiguration manuell auf den neuen Pfad geändert werden. Andernfalls versucht das Dashboard weiterhin, den alten Link unter `/dev/shm` zu verwenden; Schreibfehler bzw. „Permission denied“ sind dann möglich. Nicht durch `chmod 777` oder Änderungen an den Rechten von `/dev/shm` beheben.
+
+Zuerst den vorhandenen Eintrag anzeigen:
+
+~~~bash
+grep -n 'DTMF_CTRL_PTY' /etc/svxlink/svxlink.conf
+~~~
+
+Der Eintrag im aktiven Logic-Abschnitt von `/etc/svxlink/svxlink.conf` muss lauten:
+
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+
 
 ~~~ini
 DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
@@ -140,6 +182,23 @@ sudo systemctl restart svxlink
 
 Falls in /etc/svxlink-dashboard/config.yaml unter dtmf.control_pty statt auto ein fester alter Pfad eingetragen ist, diesen ebenfalls auf /run/svxlink-dtmf/dtmf_ctrl ändern oder wieder auto setzen. Bei auto übernimmt das Dashboard den Pfad aus DTMF_CTRL_PTY in der SVXLink-Konfiguration.
 
+Zur Kontrolle der Dashboard-Einstellung:
+
+~~~bash
+grep -n 'control_pty' /etc/svxlink-dashboard/config.yaml
+~~~
+
+Wenn dort ein fester alter Pfad wie `/dev/shm/simplex_dtmf_ctrl` steht, auf `auto` oder `/run/svxlink-dtmf/dtmf_ctrl` ändern. Danach den Dashboard-Dienst neu starten. Anschließend SVXLink neu starten, damit es den neuen PTY-Link anlegt:
+
+~~~bash
+sudo systemctl restart svxlink
+sudo systemctl restart svxlink-dashboard
+sudo ls -l /run/svxlink-dtmf/dtmf_ctrl
+sudo readlink -f /run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+Der Link sollte auf ein Gerät unter `/dev/pts/` zeigen. Wenn er fehlt oder DTMF weiterhin nicht funktioniert, die Diagnosebefehle im Abschnitt „Diagnose“ ausführen.
+
 Der aktualisierte Cleanup-Helfer entfernt beim SVXLink-Start einen verbliebenen alten Link automatisch, sofern er wie erwartet auf ein PTY unter /dev/pts/ zeigt. Die übrigen PTY-Rechte und Gruppen bleiben unverändert. Kontrolle:
 
 ~~~bash
@@ -185,6 +244,28 @@ sudo apache2ctl -S
 ~~~
 
 **Wichtig:** Nicht pauschal alle Apache-Sites deaktivieren. Wenn auf dem Raspberry Pi weitere Webseiten laufen, diese aktiviert lassen und die vHost-Zuordnung gezielt anhand von `apache2ctl -S` korrigieren. Auch `/var/www/html` nicht blind löschen: Das Verzeichnis kann weitere Webseiten oder Dateien enthalten. Falls die alte Startseite nach der Apache-Korrektur nur im Browser weiter erscheint, die Seite mit Strg+F5 neu laden oder in einem privaten Browserfenster testen.
+
+### Wenn das Dashboard nicht lädt oder das Backend nicht erreichbar ist
+
+Wenn der Browser noch eine Apache-Standardseite wie `Index of /` zeigt, ist meist noch eine andere Apache-Site als Standard-vHost aktiv. Prüfe den Abschnitt **„Wenn nach der Installation noch das alte Dashboard erscheint“** und kontrolliere insbesondere `sudo apache2ctl -S`.
+
+Wenn der Installer meldet `Backend-Prüfung fehlgeschlagen: Connection refused`, bedeutet das, dass auf `127.0.0.1:8765` zum Prüfzeitpunkt keine Verbindung angenommen wurde. Die Meldung allein sagt noch nicht, warum. `systemctl is-active` bzw. die Meldung „Dashboard-Dienst läuft“ ersetzt deshalb nicht die Prüfung des HTTP-Backends. Führe diese Diagnosebefehle aus:
+
+~~~bash
+sudo systemctl status svxlink-dashboard --no-pager -l
+sudo journalctl -u svxlink-dashboard -n 50 --no-pager
+sudo ss -ltnp | grep 8765
+curl -i --max-time 5 http://127.0.0.1:8765/api/status
+~~~
+
+- Wenn `systemctl status` einen Fehler oder wiederholte Neustarts zeigt, zuerst die konkrete Fehlermeldung im Journal beheben.
+- Wenn `ss` keine Zeile für Port `8765` zeigt, lauscht das Backend nicht. Das Journal enthält normalerweise den Grund.
+- Wenn das Backend lokal mit `curl` antwortet, aber der Browser nicht, Apache-vHost und Weiterleitung prüfen: `sudo apache2ctl -S`, `sudo apache2ctl configtest` und `ls -l /etc/apache2/sites-enabled/`.
+- Nach einer Apache-Konfigurationsänderung erst `apache2ctl configtest` ausführen und Apache nur bei `Syntax OK` neu laden: `sudo systemctl reload apache2`.
+
+Apache-Fehler wie `AH00558` (fehlender globaler ServerName) sind zunächst nur eine Warnung. Wenn `apache2ctl configtest` trotzdem `Syntax OK` meldet, verhindert diese Warnung die Dashboard-Weiterleitung nicht.
+
+Nicht vorsorglich SVXLink neu starten oder `/etc/svxlink/svxlink.conf` ändern, um einen Backend- oder Apache-Fehler zu beheben. Diese Komponenten sind getrennt. SVXLink nur dann neu starten, wenn du dessen DTMF-PTY-Eintrag wie im DTMF-Abschnitt beschrieben geändert hast.
 
 ## Funktionen
 
