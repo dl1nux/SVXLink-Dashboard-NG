@@ -553,7 +553,7 @@ def parse(line):
         # entfernen, damit nur das Reflector-Rufzeichen sichtbar bleibt.
         if active_rf_squelch and callsign != own_call and own_call:
             local_rf_entry = next((
-                item for item in heard
+                item for item in list(heard)
                 if str(item.get("callsign", "")).strip().upper() == own_call
                 and item.get("source") == "RF"
             ), None)
