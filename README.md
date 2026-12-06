@@ -29,7 +29,7 @@ Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktionier
   - Kann in zwei Varianten dargestellt werden:
     - In der klassischen, zusammengefassten Ansicht wird jede Station nur einmal mit dem jeweils letzten Zeitstempel angezeigt.
     - In der chronologischen Ansicht wird jede Aktivität separat mit allen Zeitstempeln angezeigt.
-  - Die Ansichten lassen sich über die Schaltfläche „Alle Einträge“ bzw. „Zusammengefasst“ umschalten.
+    - Die Ansichten lassen sich über die Schaltfläche „Alle Einträge“ bzw. „Zusammengefasst“ umschalten.
 - **Administration**
   - Dashboard-Aktualisierung direkt aus dem GitHub-Repository (alternativ auch über SSH möglich).
   - Einlesen der Liste aller Talkgroups direkt vom FM-Funknetz-Server.
