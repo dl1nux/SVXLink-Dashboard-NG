@@ -92,7 +92,7 @@ if (settingsExport) settingsExport.onclick = async () => {
   const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], {type:"application/json;charset=utf-8"});
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a"); link.href = url; link.download = "svxlink-dashboard-einstellungen.json";
-  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   settingsMessage.textContent = "Exportdatei wurde erstellt. Bewahre sie für den Gerätewechsel sicher auf.";
   settingsMessage.className = "notice success";
  } catch (e) { settingsMessage.textContent = e.message; settingsMessage.className = "notice error"; }
