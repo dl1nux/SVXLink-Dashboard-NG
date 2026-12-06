@@ -77,7 +77,9 @@ if(heardToggle)heardToggle.addEventListener("click",()=>{
 function draw(d){
  window.__svxStatus=d;
  const c=d.config||{},s=d.system||{},v=d.summary||{};
- if($("callsign"))$("callsign").textContent=c.callsign||"SVXLink";
+ const stationCallsign=String(c.callsign||"SVXLink").trim();
+ if($("callsign"))$("callsign").textContent=stationCallsign;
+ document.title="SVXLink Dashboard "+stationCallsign;
  rows("logics",v.logics);rows("modules",v.modules);
  setTalkgroupValue("tg-default",v.tg_default||"–");
  setTalkgroupValue("tg-monitor",v.tg_monitor||"–");
