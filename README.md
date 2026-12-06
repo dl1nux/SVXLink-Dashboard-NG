@@ -121,7 +121,21 @@ Die DTMF-PTY-Einrichtung ist ein eigener Schritt. Beachte dazu den Abschnitt **D
 
 ### DTMF einmalig aktivieren
 
-Der Installer richtet die nötigen PTY-Hilfsdateien und systemd-Hooks ein. Damit SVXLink den erwarteten PTY-Pfad verwendet, muss im aktiven Logic-Abschnitt von /etc/svxlink/svxlink.conf stehen:
+**Wichtig bei der Umstellung von einem älteren Dashboard:** Ein vorhandener Eintrag wie `DTMF_CTRL_PTY=/dev/shm/simplex_dtmf_ctrl` wird vom Installer absichtlich nicht überschrieben. Nach der Neuinstallation muss dieser alte Pfad im aktiven Logic-Abschnitt der SVXLink-Konfiguration manuell auf den neuen Pfad geändert werden. Andernfalls versucht das Dashboard weiterhin, den alten Link unter `/dev/shm` zu verwenden; Schreibfehler bzw. „Permission denied“ sind dann möglich. Nicht durch `chmod 777` oder Änderungen an den Rechten von `/dev/shm` beheben.
+
+Zuerst den vorhandenen Eintrag anzeigen:
+
+~~~bash
+grep -n 'DTMF_CTRL_PTY' /etc/svxlink/svxlink.conf
+~~~
+
+Der Eintrag im aktiven Logic-Abschnitt von `/etc/svxlink/svxlink.conf` muss lauten:
+
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+
 
 ~~~ini
 DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
@@ -167,6 +181,23 @@ sudo systemctl restart svxlink
 ~~~
 
 Falls in /etc/svxlink-dashboard/config.yaml unter dtmf.control_pty statt auto ein fester alter Pfad eingetragen ist, diesen ebenfalls auf /run/svxlink-dtmf/dtmf_ctrl ändern oder wieder auto setzen. Bei auto übernimmt das Dashboard den Pfad aus DTMF_CTRL_PTY in der SVXLink-Konfiguration.
+
+Zur Kontrolle der Dashboard-Einstellung:
+
+~~~bash
+grep -n 'control_pty' /etc/svxlink-dashboard/config.yaml
+~~~
+
+Wenn dort ein fester alter Pfad wie `/dev/shm/simplex_dtmf_ctrl` steht, auf `auto` oder `/run/svxlink-dtmf/dtmf_ctrl` ändern. Danach den Dashboard-Dienst neu starten. Anschließend SVXLink neu starten, damit es den neuen PTY-Link anlegt:
+
+~~~bash
+sudo systemctl restart svxlink
+sudo systemctl restart svxlink-dashboard
+sudo ls -l /run/svxlink-dtmf/dtmf_ctrl
+sudo readlink -f /run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+Der Link sollte auf ein Gerät unter `/dev/pts/` zeigen. Wenn er fehlt oder DTMF weiterhin nicht funktioniert, die Diagnosebefehle im Abschnitt „Diagnose“ ausführen.
 
 Der aktualisierte Cleanup-Helfer entfernt beim SVXLink-Start einen verbliebenen alten Link automatisch, sofern er wie erwartet auf ein PTY unter /dev/pts/ zeigt. Die übrigen PTY-Rechte und Gruppen bleiben unverändert. Kontrolle:
 
