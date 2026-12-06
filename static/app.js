@@ -57,6 +57,7 @@ function renderHeardList(items){
    seen.add(key);return true;
   });
  }
+ const highlightedRows=new Set();
  body.innerHTML=visible.map(h=>{
   const raw=String(h.callsign||"").trim();
   const base=raw.split(/[-#]/,1)[0].toUpperCase();
@@ -65,9 +66,12 @@ function renderHeardList(items){
   const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
   const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge echolink">EchoLink</span>':h.source==="Funk"?' <span class="heard-source-badge radio">Funk</span>':"";
   const source=String(h.source||"");
-  const speaking=source
+  const speakingKey=raw.toUpperCase()+"|"+source.toUpperCase();
+  const currentlySpeaking=source
    ? (window.__svxStatus?.speaking_sources||[]).some(x=>String(x.callsign||"").toUpperCase()===raw.toUpperCase()&&String(x.source||"")===source)
    : String(window.__svxStatus?.speaking_station||"").toUpperCase()===raw.toUpperCase();
+  const speaking=currentlySpeaking&&!highlightedRows.has(speakingKey);
+  if(speaking)highlightedRows.add(speakingKey);
   return '<tr'+(speaking?' class="heard-speaking"':'')+'><td>'+esc(h.time)+'</td><td>'+link+sourceBadge+(speaking?' <span class="heard-speaking-badge">SPRICHT</span>':"")+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
 }
