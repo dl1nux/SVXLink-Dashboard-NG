@@ -1027,6 +1027,14 @@ def action(action: str, _: str = Depends(require_admin)):
         raise HTTPException(400, "Ungültiger systemd-Service-Name in config.yaml")
     cmds = {
         "restart-svxlink": (opts.get("restart_svxlink", True), ["sudo", "-n", "/bin/systemctl", "restart", svc]),
+        "restart-dashboard": (
+            opts.get("restart_dashboard", True),
+            [
+                "sudo", "-n", "/usr/bin/systemd-run", "--on-active=2s",
+                "--unit=svxlink-dashboard-restart", "--collect",
+                "/bin/systemctl", "restart", "svxlink-dashboard",
+            ],
+        ),
         "reboot": (opts.get("reboot", True), ["sudo", "-n", "/sbin/reboot"]),
         "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
     }
@@ -1047,4 +1055,6 @@ def action(action: str, _: str = Depends(require_admin)):
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or f"Exit-Code {result.returncode}").strip()
         raise HTTPException(503, f"Systemaktion fehlgeschlagen: {detail}")
+    if action == "restart-dashboard":
+        return {"ok": True, "message": "Dashboard-Neustart in 2 Sekunden geplant."}
     return {"ok": True, "message": "Systemaktion wurde ausgeführt."}
