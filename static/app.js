@@ -51,7 +51,8 @@ function renderHeardList(items){
   const seen=new Set();
   visible=items.filter(h=>{
    const raw=String(h.callsign||"").trim();
-   const key=raw.toUpperCase();
+   const source=String(h.source||"").toUpperCase();
+   const key=raw.toUpperCase()+"|"+source;
    if(!key||seen.has(key))return false;
    seen.add(key);return true;
   });
@@ -62,7 +63,7 @@ function renderHeardList(items){
   const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
   const tg=String(h.tg||"").trim();
   const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
-  const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge">EchoLink</span>':"";
+  const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge echolink">EchoLink</span>':h.source==="Funk"?' <span class="heard-source-badge radio">Funk</span>':"";
   const speaking=String(window.__svxStatus?.speaking_station||"").toUpperCase()===raw.toUpperCase();
   return '<tr'+(speaking?' class="heard-speaking"':'')+'><td>'+esc(h.time)+'</td><td>'+link+sourceBadge+(speaking?' <span class="heard-speaking-badge">SPRICHT</span>':"")+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
