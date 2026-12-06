@@ -48,6 +48,8 @@ Vor der Installation ist unbedingt eine Kopie bzw. Sicherung der SD-Karte zu ers
 
 Support erfolgt ausschließlich über GitHub. Das Dashboard ist kostenfrei und kann gerne geforkt und anderweitig weiterentwickelt werden, sofern dies keinen kommerziellen Hintergrund hat.
 
+Bei Installationsproblemen empfehle ich ChatGPT oder ClaudeCode zu nutzen, dieses Repository zu verlinken und dann das Problem zu schildern. Die KI weiß da schnell zu helfen :-) Falls ihr Fehler im Code feststellt, bitte ein Issue eröffnen und diesen ausführlich beschreiben.
+
 **vy 73 de Attila DL1NUX**
 
 
