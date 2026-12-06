@@ -66,7 +66,10 @@ def admin_session_token(username: str, issued: int) -> str:
     return f"{issued}.{signature}"
 
 
-def admin_session_valid(token: str | None) -> bool:
+ADMIN_REVOKED_SESSIONS = Path("/var/lib/svxlink-dashboard/admin-revoked-sessions.json")
+
+
+def admin_session_signature_valid(token: str | None) -> bool:
     username = os.getenv("DASHBOARD_ADMIN_USER", "")
     if not token or not username:
         return False
@@ -82,6 +85,25 @@ def admin_session_valid(token: str | None) -> bool:
     return secrets.compare_digest(token, expected)
 
 
+def admin_session_valid(token: str | None) -> bool:
+    if not admin_session_signature_valid(token):
+        return False
+    revoked = read_json(ADMIN_REVOKED_SESSIONS, [])
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return not isinstance(revoked, list) or token_hash not in revoked
+
+
+def revoke_admin_session(token: str) -> None:
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    revoked = read_json(ADMIN_REVOKED_SESSIONS, [])
+    if not isinstance(revoked, list):
+        revoked = []
+    revoked = [item for item in revoked if isinstance(item, str)]
+    if token_hash not in revoked:
+        revoked.append(token_hash)
+    write_json_atomic(ADMIN_REVOKED_SESSIONS, revoked[-2048:])
+
+
 @app.post("/api/admin/login")
 def admin_login(response: Response, c: HTTPBasicCredentials | None = Depends(auth)):
     if not admin_credentials_valid(c):
@@ -95,9 +117,26 @@ def admin_login(response: Response, c: HTTPBasicCredentials | None = Depends(aut
     return {"ok": True, "expires_in": 12 * 60 * 60}
 
 
+@app.post("/api/admin/logout")
+def admin_logout(request: Request, response: Response):
+    token = request.cookies.get("svxlink_admin_session")
+    if admin_session_signature_valid(token):
+        try:
+            revoke_admin_session(token)
+        except OSError as exc:
+            raise HTTPException(500, f"Abmeldung konnte nicht sicher gespeichert werden: {exc}") from exc
+    response.delete_cookie(
+        "svxlink_admin_session", path="/", httponly=True, samesite="strict", secure=False
+    )
+    return {"ok": True}
+
+
 def require_admin(request: Request, c: HTTPBasicCredentials | None = Depends(auth)):
-    if admin_session_valid(request.cookies.get("svxlink_admin_session")):
+    token = request.cookies.get("svxlink_admin_session")
+    if admin_session_valid(token):
         return os.getenv("DASHBOARD_ADMIN_USER", "")
+    if admin_session_signature_valid(token):
+        raise HTTPException(401, "Sitzung wurde beendet", headers={"X-Admin-Session": "revoked"})
     if admin_credentials_valid(c):
         return c.username
     # Do not send WWW-Authenticate: the dashboard displays its own login form.
