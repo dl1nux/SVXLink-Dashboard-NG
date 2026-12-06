@@ -17,7 +17,7 @@ Der Installer installiert benötigte Pakete, richtet Dienstbenutzer und Verzeich
 - Admin-Benutzername: frei wählbar, Standard admin.
 - Admin-Passwort: mindestens 12 Zeichen; erlaubt sind Buchstaben, Ziffern und . _ ! @ # % + = : -
 - Apache-ServerName: Hostname, lokale DNS-Adresse oder IP-Adresse, unter der das Dashboard aufgerufen wird. Wenn du es direkt über die IP öffnest, gib hier diese IP ein.
-- Der Installer deaktiviert keine anderen Apache-Sites.
+- Der Installer deaktiviert keine anderen Apache-Sites. Wenn bereits ein anderes Dashboard unter `/var/www/html` läuft, kann deshalb weiterhin die alte Apache-Standardseite angezeigt werden. In diesem Fall die Apache-Site wie im Abschnitt **„Wenn nach der Installation noch das alte Dashboard erscheint“** prüfen; der Installer schaltet bestehende Sites absichtlich nicht automatisch ab.
 - Bestehende Konfigurationen und Zugangsdaten bleiben erhalten.
 - Vorhandene Systemdateien, die der Installer aktualisieren muss, werden vor dem Austausch unter /var/backups/svxlink-dashboard-installer/ gesichert.
 - Die originale SVXLink-Konfiguration wird nicht automatisch geändert.
@@ -91,6 +91,43 @@ readlink -f /run/svxlink-dtmf/dtmf_ctrl
 ~~~
 
 Der Installer prüft, ob der Dashboard-Benutzer die Standardpfade der SVXLink-Konfiguration und des Logverzeichnisses lesen kann. Falls nicht, müssen die Leserechte auf dem jeweiligen System gezielt eingerichtet werden. Apache bleibt www-data; Apache erhält keinen Zugriff auf die PTY.
+
+### Wenn nach der Installation noch das alte Dashboard erscheint
+
+Das neue Dashboard wird von Apache als eigener virtueller Host eingerichtet und leitet Anfragen an das Python-Backend auf `127.0.0.1:8765` weiter. Eine ältere Dashboard-Installation unter `/var/www/html` kann aber weiterhin über eine bereits aktivierte Apache-Site (häufig `000-default.conf`) ausgeliefert werden. Das Verzeichnis `/var/www/html` wird vom Installer bewusst weder gelöscht noch verändert.
+
+Zuerst prüfen, welche virtuellen Hosts Apache tatsächlich verwendet:
+
+~~~bash
+sudo apache2ctl -S
+ls -l /etc/apache2/sites-enabled/
+~~~
+
+Rufe das Dashboard mit genau dem Hostnamen bzw. der IP-Adresse auf, die du im Installer als Apache-ServerName eingetragen hast. Soll es direkt über die Raspberry-Pi-IP erreichbar sein, muss diese IP beim ServerName eingetragen sein. Wenn der Browser die IP aufruft, aber nur ein anderer ServerName konfiguriert ist, kann Apache stattdessen den zuerst geladenen Standard-vHost auswählen.
+
+Wenn `000-default.conf` oder eine andere alte Dashboard-Site noch aktiv ist und nicht mehr benötigt wird, diese gezielt deaktivieren. Beispiel für die Debian/Raspberry-Pi-OS-Standardseite:
+
+~~~bash
+sudo a2dissite 000-default
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+~~~
+
+Bei einer eigenen alten Dashboard-Site statt `000-default` deren tatsächlichen Site-Namen aus `/etc/apache2/sites-enabled/` verwenden, zum Beispiel:
+
+~~~bash
+sudo a2dissite alter-dashboard.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+~~~
+
+Danach erneut prüfen:
+
+~~~bash
+sudo apache2ctl -S
+~~~
+
+**Wichtig:** Nicht pauschal alle Apache-Sites deaktivieren. Wenn auf dem Raspberry Pi weitere Webseiten laufen, diese aktiviert lassen und die vHost-Zuordnung gezielt anhand von `apache2ctl -S` korrigieren. Auch `/var/www/html` nicht blind löschen: Das Verzeichnis kann weitere Webseiten oder Dateien enthalten. Falls die alte Startseite nach der Apache-Korrektur nur im Browser weiter erscheint, die Seite mit Strg+F5 neu laden oder in einem privaten Browserfenster testen.
 
 ## Funktionen
 
