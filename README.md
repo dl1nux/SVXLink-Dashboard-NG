@@ -1,5 +1,54 @@
 # SVXLink Dashboard NG
 
+## Hinweis des Autors zu diesem Repository
+
+Ziel bei der Erstellung dieses Dashboards war es, eine Alternative zu den bekannten Dashboards von SP2ONG, SP0DZ bzw. F5VMR zu entwickeln – mit schlankem Code und weniger Sicherheitsrisiken. Die bestehenden Boards basieren zumeist auf PHP, was in der heutigen Zeit anfällig sein kann. Siehe dazu auch die Bedrohungslage rund um „php2shell“.
+
+Außerdem waren die alten Dashboards programmiertechnisch stark überfrachtet und bestanden aus vielen ineinander verschachtelten PHP-Dateien. Einstellungsmöglichkeiten waren über zahlreiche Dateien verstreut und oft mehrfach vorhanden. Änderte man etwas, funktionierte es häufig nicht, weil man die Einstellung an der falschen Stelle vorgenommen hatte. Die Administration und Installation der alten Dashboards waren meist mühsam und gingen oft mit aufwendiger Fehlersuche einher.
+
+Ich habe versucht, die eigentlichen Funktionalitäten des Dashboards und auch das gewohnte Aussehen zu erhalten, da ich und viele andere sich daran gewöhnt hatten. Das Dashboard wurde jedoch von Grund auf neu entwickelt. Es basiert nicht mehr auf PHP, sondern verwendet Python im Backend sowie HTML, CSS und JavaScript im Frontend.
+
+Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz.
+
+### Bekannte Funktionalitäten im Überblick
+
+- **Infobox:** Die Infobox links auf jeder Seite zeigt den aktuellen Status von SVXLink und enthält eine kleine DTMF-Box für individuelle DTMF-Kommandos.
+- **Übersicht:** Auf der Übersichtsseite befinden sich eine Heard-Liste mit den aktuellen Aktivitäten und eine Quick-Button-Box. Mit ihr kann man schnell zu anderen Talkgroups wechseln oder andere DTMF-gesteuerte Funktionen ausführen. Diese Buttons sind im Adminbereich frei konfigurierbar.
+- **Talkgroups:** Auf der Seite „Talkgroups“ befindet sich die Liste aller Talkgroups, die dem Dashboard bekannt sind.
+- **DTMF:** Auf der DTMF-Seite gibt es ein großes DTMF-Eingabepanel zum Aussenden individueller DTMF-Codes. Jeder Tastendruck sendet den DTMF-Ton sofort.
+- **Administration:** Auf der Adminseite stehen diverse administrative Einstellungen zur Verfügung. Dieser Bereich ist passwortgeschützt.
+
+### Eingebaute Verbesserungen im neuen Dashboard
+
+- **Infobox**
+  - Zeigt direkt verbundene EchoLink-Stationen an und hebt das Rufzeichen hervor, wenn diese Station gerade spricht.
+- **Heard-Liste**
+  - Zeigt den vollständigen Zeitstempel inklusive Datum an und sortiert auch über den Tageswechsel hinweg korrekt.
+  - Zeigt auch die Aktivitäten von EchoLink-Stationen an, die mit der eigenen Station verbunden sind.
+  - Kann deutlich mehr Einträge anzeigen und ist scrollbar.
+  - Kann in zwei Varianten dargestellt werden:
+    - In der klassischen, zusammengefassten Ansicht wird jede Station nur einmal mit dem jeweils letzten Zeitstempel angezeigt.
+    - In der chronologischen Ansicht wird jede Aktivität separat mit allen Zeitstempeln angezeigt.
+  - Die Ansichten lassen sich über die Schaltfläche „Alle Einträge“ bzw. „Zusammengefasst“ umschalten.
+- **Administration**
+  - Dashboard-Aktualisierung direkt aus dem GitHub-Repository (alternativ auch über SSH möglich).
+  - Einlesen der Liste aller Talkgroups direkt vom FM-Funknetz-Server.
+  - Eigene Talkgroups hinzufügen, falls diese nicht in der offiziellen Liste enthalten sind. Diese bleiben auch nach einem Update der offiziellen Liste erhalten.
+  - Systemaktionen durchführen (SVXLink-Neustart sowie Neustart oder Herunterfahren des Raspberry Pi).
+  - Schnellwahltasten (Quick-Buttons) frei konfigurieren.
+  - Eigene Einstellungen exportieren und importieren (eigene Talkgroups und Schnellwahltasten).
+
+### Ein wichtiger Hinweis in eigener Sache
+
+Dieses Dashboard wurde unter Zuhilfenahme künstlicher Intelligenz erstellt. Der Autor selbst ist kein Programmierer und kann daher nicht jede einzelne Codezeile verifizieren. Bitte betrachtet dieses Dashboard deshalb als rein experimentelle Entwicklung. Es ist ausdrücklich kein fertiges Produkt. Die Benutzung erfolgt auf eigene Gefahr. Ich übernehme keinerlei Haftung für Schäden an Software oder Hardware.
+
+Vor der Installation ist unbedingt eine Kopie bzw. Sicherung der SD-Karte zu erstellen, um zum Ursprungszustand zurückkehren zu können. Das Dashboard sollte nur in geschlossenen Netzwerken verwendet und nicht über das Internet erreichbar gemacht werden. Für bereits bestehende und zukünftige Sicherheitslücken kann keine Garantie übernommen werden. Das Linux-System sollte stets aktuell gehalten werden (\`sudo apt update; sudo apt upgrade\`).
+
+Support erfolgt ausschließlich über GitHub. Das Dashboard ist kostenfrei und kann gerne geforkt und anderweitig weiterentwickelt werden, sofern dies keinen kommerziellen Hintergrund hat.
+
+**vy 73 de Attila DL1NUX**
+
+
 PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache stellt die Oberfläche als Reverse Proxy bereit.
 
 ## Schnellinstallation
