@@ -61,7 +61,7 @@ function renderHeardList(items){
  body.innerHTML=visible.map(h=>{
   const raw=String(h.callsign||"").trim();
   const base=raw.split(/[-#]/,1)[0].toUpperCase();
-  const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(base)+'</a>':esc(raw);
+  const link=base&&/^[A-Z0-9]+$/.test(base)?'<a class="qrz-link" href="https://www.qrz.com/db/'+encodeURIComponent(base)+'" target="_blank" rel="noopener noreferrer" title="Rufzeichen auf QRZ.com öffnen">'+esc(raw)+'</a>':esc(raw);
   const tg=String(h.tg||"").trim();
   const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
   const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge echolink">EchoLink</span>':h.source==="Funk"?' <span class="heard-source-badge radio">Funk</span>':"";
