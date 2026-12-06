@@ -382,8 +382,9 @@ def sysinfo():
             "os": osname, "arch": os.uname().machine}
 
 
-def logfile():
-    p = Path(config().get("svxlink", {}).get("log_file", "/var/log/svxlink"))
+def logfile(conf: dict[str, Any] | None = None):
+    conf = conf if conf is not None else config()
+    p = Path(conf.get("svxlink", {}).get("log_file", "/var/log/svxlink"))
     try:
         st = p.stat()
         if p.is_dir():
@@ -425,9 +426,9 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
     return Path(candidates[0]), "auto", ""
 
 
-def configured_log_timestamp(line: str) -> datetime | None:
+def configured_log_timestamp(line: str, log_format: str = "standard") -> datetime | None:
     """Parse a log timestamp using the selected SVXLink log format."""
-    mode = str(config().get("svxlink", {}).get("log_format", "standard")).strip().lower()
+    mode = str(log_format).strip().lower()
     if mode in ("iso8601", "iso-8601"):
         match = re.match(
             r"^\s*(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)",
@@ -463,11 +464,11 @@ def configured_log_timestamp(line: str) -> datetime | None:
     return None
 
 
-def parse(line):
+def parse(line, log_format: str = "standard"):
     global current_tg, active_echo_station, active_echo_tx_station, active_rf_squelch, active_heard_station
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
-    parsed_stamp = configured_log_timestamp(line)
+    parsed_stamp = configured_log_timestamp(line, log_format)
     if parsed_stamp is not None:
         stamp = parsed_stamp.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -669,11 +670,12 @@ def parse(line):
         stations.pop(disconnected.group(1).upper(), None)
 
 
-def log_timestamp(line: str) -> datetime | None:
+def log_timestamp(line: str, log_format: str = "standard") -> datetime | None:
     """Extract the local wall-clock timestamp used by SVXLink log lines."""
-    return configured_log_timestamp(line)
+    return configured_log_timestamp(line, log_format)
 
-def find_history_start(path: Path, days: int) -> int:
+
+def find_history_start(path: Path, days: int, log_format: str = "standard") -> int:
     """Find the byte offset for the configured history window by scanning backward."""
     cutoff = datetime.now() - timedelta(days=days)
     position = path.stat().st_size
@@ -697,7 +699,7 @@ def find_history_start(path: Path, days: int) -> int:
                 offsets.append((offset, part))
                 offset += len(part)
             for line_offset, part in reversed(offsets):
-                stamp = log_timestamp(part.decode("utf-8", errors="replace").strip())
+                stamp = log_timestamp(part.decode("utf-8", errors="replace").strip(), log_format)
                 if stamp is not None and stamp < cutoff:
                     return line_offset + len(part)
             position = start
@@ -707,24 +709,26 @@ def poll():
     with state_lock:
         global cursor, log_status, station_callsign
         try:
+            app_config = config()
+            log_format = str(app_config.get("svxlink", {}).get("log_format", "standard"))
             station_callsign = str(read_conf().get("callsign", "")).strip()
-            p = logfile()
+            p = logfile(app_config)
             if not p:
                 log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
                 return
             st = p.stat()
             ident = (str(p), st.st_ino)
             if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
-                history_days = config().get("refresh", {}).get("history_days", 3)
+                history_days = app_config.get("refresh", {}).get("history_days", 3)
                 try:
                     history_days = max(1, min(365, int(history_days)))
                 except (TypeError, ValueError):
                     history_days = 3
-                cursor = (*ident, find_history_start(p, history_days))
+                cursor = (*ident, find_history_start(p, history_days, log_format))
             with p.open(errors="replace") as f:
                 f.seek(cursor[2])
                 for line in f:
-                    parse(line)
+                    parse(line, log_format)
                 cursor = (*ident, f.tell())
             log_status = {"ok": True, "message": f"Logdatei lesbar: {p}"}
         except PermissionError as exc:
