@@ -25,6 +25,8 @@ Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktionier
 - **Heard-Liste**
   - Zeigt den vollständigen Zeitstempel inklusive Datum an und sortiert auch über den Tageswechsel hinweg korrekt.
   - Zeigt auch die Aktivitäten von EchoLink-Stationen an, die mit der eigenen Station verbunden sind.
+  - EchoLink- und lokale Funk-Aussendungen werden nach Möglichkeit als getrennte Quellen („EchoLink“ bzw. „Funk“) angezeigt. Bei identischem Rufzeichen bleiben beide Quellen in der zusammengefassten Ansicht getrennt.
+  - Die Erkennung der eigenen lokalen Aussendung erfolgt anhand des SVXLink-Sendezustands. Eine eindeutige Quellenerkennung ist nur möglich, soweit SVXLink entsprechende Logereignisse liefert.
   - Kann deutlich mehr Einträge anzeigen und ist scrollbar.
   - Kann in zwei Varianten dargestellt werden:
     - In der klassischen, zusammengefassten Ansicht wird jede Station nur einmal mit dem jeweils letzten Zeitstempel angezeigt.
@@ -40,7 +42,7 @@ Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktionier
 
 ### Ein wichtiger Hinweis in eigener Sache
 
-Dieses Dashboard wurde unter Zuhilfenahme künstlicher Intelligenz erstellt. Der Autor selbst ist kein Programmierer und kann daher nicht jede einzelne Codezeile verifizieren. Bitte betrachtet dieses Dashboard deshalb als rein experimentelle Entwicklung. Es ist ausdrücklich kein fertiges Produkt. Die Benutzung erfolgt auf eigene Gefahr. Ich übernehme keinerlei Haftung für Schäden an Software oder Hardware.
+Dieses Dashboard wurde maßgeblich unter Zuhilfenahme künstlicher Intelligenz (KI) entwickelt. Der Autor selbst ist kein Programmierer und kann daher nicht jede einzelne Codezeile vollständig verstehen, prüfen oder verifizieren. Auch KI-generierter Code kann Fehler, Sicherheitslücken oder unerwartete Nebenwirkungen enthalten. Bitte betrachtet dieses Dashboard deshalb als rein experimentelle Entwicklung. Es ist ausdrücklich kein fertiges Produkt. Die Benutzung erfolgt auf eigene Gefahr. Ich übernehme keinerlei Haftung für Schäden an Software oder Hardware.
 
 Vor der Installation ist unbedingt eine Kopie bzw. Sicherung der SD-Karte zu erstellen, um zum Ursprungszustand zurückkehren zu können. Das Dashboard sollte nur in geschlossenen Netzwerken verwendet und nicht über das Internet erreichbar gemacht werden. Für bereits bestehende und zukünftige Sicherheitslücken kann keine Garantie übernommen werden. Das Linux-System sollte stets aktuell gehalten werden (`sudo apt update; sudo apt upgrade`).
 
@@ -52,6 +54,10 @@ Support erfolgt ausschließlich über GitHub. Das Dashboard ist kostenfrei und k
 ## SVXLINK Dashboard von DL1NUX
 
 PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache stellt die Oberfläche als Reverse Proxy bereit.
+
+## Screenshots
+
+Die folgenden Bildschirmfotos zeigen beispielhaft die Oberfläche des Dashboards. Die Galerie wird ergänzt, sobald die Bilddateien im Repository unter `docs/screenshots/` abgelegt sind.
 
 ## Schnellinstallation
 
