@@ -88,20 +88,27 @@ def admin_session_signature_valid(token: str | None) -> bool:
 def admin_session_valid(token: str | None) -> bool:
     if not admin_session_signature_valid(token):
         return False
-    revoked = read_json(ADMIN_REVOKED_SESSIONS, [])
+    revoked = read_json(ADMIN_REVOKED_SESSIONS, {})
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    return not isinstance(revoked, list) or token_hash not in revoked
+    if not isinstance(revoked, dict):
+        return True
+    now = int(datetime.now(timezone.utc).timestamp())
+    return int(revoked.get(token_hash, 0) or 0) <= now
 
 
 def revoke_admin_session(token: str) -> None:
+    issued = int(token.split(".", 1)[0])
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    revoked = read_json(ADMIN_REVOKED_SESSIONS, [])
-    if not isinstance(revoked, list):
-        revoked = []
-    revoked = [item for item in revoked if isinstance(item, str)]
-    if token_hash not in revoked:
-        revoked.append(token_hash)
-    write_json_atomic(ADMIN_REVOKED_SESSIONS, revoked[-2048:])
+    revoked = read_json(ADMIN_REVOKED_SESSIONS, {})
+    if not isinstance(revoked, dict):
+        revoked = {}
+    now = int(datetime.now(timezone.utc).timestamp())
+    revoked = {
+        key: int(expiry) for key, expiry in revoked.items()
+        if isinstance(key, str) and str(expiry).isdigit() and int(expiry) > now
+    }
+    revoked[token_hash] = issued + 12 * 60 * 60
+    write_json_atomic(ADMIN_REVOKED_SESSIONS, revoked)
 
 
 @app.post("/api/admin/login")
