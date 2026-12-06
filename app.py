@@ -459,10 +459,18 @@ def parse(line):
     # RF-Aktivität wird ausschließlich über den Empfänger-Squelch erkannt.
     # Tx1 ON/OFF allein sagt nicht, ob Audio von Funk oder EchoLink kommt.
     if re.search(r"\bSQUELCH\s+IS\s+OPEN\b|\bSQUELCH\s+OPEN\b", up):
-        # Squelch kennzeichnet den lokalen Funkweg, aber nicht selbst ein
-        # Rufzeichen. Der Reflector-Talker-Eintrag (z. B. DL1NUX-BS) liefert
-        # bei TG-Betrieb das tatsächlich zugehörige Rufzeichen.
+        # Squelch kennzeichnet lokale RF-Aktivität. Bei TG 0 (oder noch
+        # unbekannter TG) gibt es keinen Reflector-Talker-Eintrag, daher
+        # wird hier das lokale Stationsrufzeichen in Heard aufgenommen.
+        # Bei aktiver TG übernimmt weiterhin Talker start das Reflector-
+        # Rufzeichen (z. B. DL1NUX-BS), damit keine Doppelzeile entsteht.
+        was_closed = not active_rf_squelch
         active_rf_squelch = True
+        if was_closed and current_tg in ("", "0") and station_callsign:
+            heard.appendleft({
+                "time": stamp, "callsign": station_callsign.upper(), "tg": "0",
+                "tg_name": tgs().get("0", ""), "source": "RF",
+            })
     elif re.search(r"\bSQUELCH\s+IS\s+CLOSED\b|\bSQUELCH\s+CLOSED\b", up):
         active_rf_squelch = False
 
