@@ -459,17 +459,12 @@ def parse(line):
     # RF-Aktivität wird ausschließlich über den Empfänger-Squelch erkannt.
     # Tx1 ON/OFF allein sagt nicht, ob Audio von Funk oder EchoLink kommt.
     if re.search(r"\bSQUELCH\s+IS\s+OPEN\b|\bSQUELCH\s+OPEN\b", up):
+        # Squelch kennzeichnet den lokalen Funkweg, aber nicht selbst ein
+        # Rufzeichen. Der Reflector-Talker-Eintrag (z. B. DL1NUX-BS) liefert
+        # bei TG-Betrieb das tatsächlich zugehörige Rufzeichen.
         active_rf_squelch = True
-        if station_callsign:
-            active_heard_station = station_callsign.upper()
-            heard.appendleft({
-                "time": stamp, "callsign": station_callsign.upper(), "tg": current_tg,
-                "tg_name": tgs().get(current_tg, ""), "source": "Funk",
-            })
     elif re.search(r"\bSQUELCH\s+IS\s+CLOSED\b|\bSQUELCH\s+CLOSED\b", up):
         active_rf_squelch = False
-        if station_callsign and active_heard_station == station_callsign.upper():
-            active_heard_station = ""
 
     if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
         runtime["repeater"] = "TX"
@@ -509,22 +504,17 @@ def parse(line):
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
         own_call = station_callsign.strip().upper()
-        # SVXLink kann das eigene Rufzeichen im Reflector-Talker mit einem
-        # lokalen Suffix melden (z. B. DL1NUX-BS). Für den Abgleich daher
-        # den Teil vor Bindestrich/Raute verwenden.
-        callsign_base = re.split(r"[-#]", callsign, maxsplit=1)[0]
-        own_call_base = re.split(r"[-#]", own_call, maxsplit=1)[0]
-        # Bei TG-Betrieb kann derselbe lokale Sendevorgang zusätzlich als
-        # Reflector-Talker erscheinen. Eigene Station nicht doppelt erfassen;
-        # außerdem einen bereits im selben Log-Zeitstempel erfassten lokalen
-        # Funk-/EchoLink-Eintrag nicht nochmals als unmarkierten TG-Eintrag anlegen.
+        # Das in der ReflectorLogic konfigurierte Rufzeichen (z. B. DL1NUX-BS)
+        # soll als eigener TG-Heard-Eintrag sichtbar bleiben. Nur eine exakt
+        # identische Meldung des Stationsrufzeichens selbst wird unterdrückt.
+        # EchoLink-Einträge bleiben als separate Quelle erhalten.
         already_tracked_local = any(
-            re.split(r"[-#]", str(item.get("callsign", "")).strip().upper(), maxsplit=1)[0] == callsign_base
+            str(item.get("callsign", "")).strip().upper() == callsign
             and str(item.get("time", "")) == stamp
-            and item.get("source") in ("Funk", "EchoLink")
+            and item.get("source") == "EchoLink"
             for item in list(heard)[:20]
         )
-        if callsign_base != own_call_base and not already_tracked_local:
+        if callsign != own_call and not already_tracked_local:
             if not current_tg or current_tg == "0" or tg == current_tg:
                 active_heard_station = callsign
             heard.appendleft({
@@ -737,7 +727,7 @@ def status():
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
         "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
-        "speaking_sources": ([{"callsign": station_callsign.upper(), "source": "Funk"}] if active_rf_squelch and station_callsign else []) + ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []),
+        "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
