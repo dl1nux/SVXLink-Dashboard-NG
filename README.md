@@ -42,7 +42,7 @@ Das Dashboard ist für die Verwendung mit dem FM-Funknetz optimiert, funktionier
 
 Dieses Dashboard wurde unter Zuhilfenahme künstlicher Intelligenz erstellt. Der Autor selbst ist kein Programmierer und kann daher nicht jede einzelne Codezeile verifizieren. Bitte betrachtet dieses Dashboard deshalb als rein experimentelle Entwicklung. Es ist ausdrücklich kein fertiges Produkt. Die Benutzung erfolgt auf eigene Gefahr. Ich übernehme keinerlei Haftung für Schäden an Software oder Hardware.
 
-Vor der Installation ist unbedingt eine Kopie bzw. Sicherung der SD-Karte zu erstellen, um zum Ursprungszustand zurückkehren zu können. Das Dashboard sollte nur in geschlossenen Netzwerken verwendet und nicht über das Internet erreichbar gemacht werden. Für bereits bestehende und zukünftige Sicherheitslücken kann keine Garantie übernommen werden. Das Linux-System sollte stets aktuell gehalten werden (\`sudo apt update; sudo apt upgrade\`).
+Vor der Installation ist unbedingt eine Kopie bzw. Sicherung der SD-Karte zu erstellen, um zum Ursprungszustand zurückkehren zu können. Das Dashboard sollte nur in geschlossenen Netzwerken verwendet und nicht über das Internet erreichbar gemacht werden. Für bereits bestehende und zukünftige Sicherheitslücken kann keine Garantie übernommen werden. Das Linux-System sollte stets aktuell gehalten werden (`sudo apt update; sudo apt upgrade`).
 
 Support erfolgt ausschließlich über GitHub. Das Dashboard ist kostenfrei und kann gerne geforkt und anderweitig weiterentwickelt werden, sofern dies keinen kommerziellen Hintergrund hat.
 
