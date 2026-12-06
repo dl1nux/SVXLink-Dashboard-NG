@@ -676,6 +676,54 @@ def admin_save_quick_buttons(body: dict[str, Any], _: str = Depends(require_admi
     return {"ok": True, "buttons": buttons}
 
 
+@app.get("/api/admin/settings/export")
+def export_personal_settings(_: str = Depends(require_admin)):
+    _, custom_path, _ = tg_paths()
+    payload = {
+        "format": "svxlink-dashboard-personal-settings",
+        "schema_version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "quick_buttons": quick_buttons(),
+        "custom_talkgroups": normalise_tgs(read_json(custom_path, {})),
+    }
+    filename = "svxlink-dashboard-einstellungen.json"
+    return Response(
+        content=json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=svxlink-dashboard-einstellungen.json"},
+    )
+
+
+@app.post("/api/admin/settings/import")
+def import_personal_settings(body: dict[str, Any], _: str = Depends(require_admin)):
+    try:
+        encoded_size = len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Die Importdatei enthält ungültige Daten.")
+    if encoded_size > 1024 * 1024:
+        raise HTTPException(413, "Die Importdatei ist größer als 1 MiB.")
+    if body.get("format") != "svxlink-dashboard-personal-settings" or body.get("schema_version") != 1:
+        raise HTTPException(400, "Unbekanntes Dateiformat oder nicht unterstützte Formatversion.")
+    raw_buttons = body.get("quick_buttons")
+    raw_tgs = body.get("custom_talkgroups")
+    if not isinstance(raw_buttons, list) or len(raw_buttons) > 30:
+        raise HTTPException(400, "Die Datei enthält eine ungültige Schnellwahltasten-Liste (maximal 30).")
+    if not isinstance(raw_tgs, dict) or len(raw_tgs) > 1000:
+        raise HTTPException(400, "Die Datei enthält eine ungültige Talkgroup-Liste (maximal 1000).")
+    buttons = normalise_quick_buttons(raw_buttons)
+    custom = normalise_tgs(raw_tgs)
+    if len(buttons) != len(raw_buttons):
+        raise HTTPException(400, "Mindestens eine Schnellwahltaste ist ungültig. Bitte Namen und DTMF-Codes prüfen.")
+    if len(custom) != len(raw_tgs):
+        raise HTTPException(400, "Mindestens eine eigene Talkgroup ist ungültig. IDs: 1–8 Ziffern; Namen: 1–120 Zeichen.")
+    _, custom_path, _ = tg_paths()
+    try:
+        write_json_atomic(QUICK_BUTTONS_PATH, buttons)
+        write_json_atomic(custom_path, custom)
+    except OSError as exc:
+        raise HTTPException(500, f"Einstellungen konnten nicht vollständig gespeichert werden: {exc}") from exc
+    return {"ok": True, "quick_button_count": len(buttons), "talkgroup_count": len(custom)}
+
 @app.get("/api/admin/pty")
 def admin_pty(_: str = Depends(require_admin)):
     conf = read_conf()
