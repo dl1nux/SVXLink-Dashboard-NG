@@ -463,10 +463,10 @@ def parse(line):
 
     if re.search(r"SQUELCH(?:\s+IS)?\s+OPEN\b", up):
         local_station_active = True
-        active_heard_station = ""
+        active_local_station = ""
     elif re.search(r"SQUELCH(?:\s+IS)?\s+CLOSED\b", up):
         local_station_active = False
-        active_heard_station = ""
+        active_local_station = ""
 
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
         if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
