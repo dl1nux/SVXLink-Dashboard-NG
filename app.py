@@ -710,6 +710,14 @@ def import_personal_settings(body: dict[str, Any], _: str = Depends(require_admi
         raise HTTPException(400, "Die Datei enthält eine ungültige Schnellwahltasten-Liste (maximal 30).")
     if not isinstance(raw_tgs, dict) or len(raw_tgs) > 1000:
         raise HTTPException(400, "Die Datei enthält eine ungültige Talkgroup-Liste (maximal 1000).")
+    for item in raw_buttons:
+        if not isinstance(item, dict) or not isinstance(item.get("label"), str) or not isinstance(item.get("code"), str):
+            raise HTTPException(400, "Schnellwahltasten müssen Name und DTMF-Code als Text enthalten.")
+        for color_key in ("color", "text_color"):
+            if color_key in item and (not isinstance(item[color_key], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item[color_key])):
+                raise HTTPException(400, "Ungültiger Farbwert in einer Schnellwahltaste.")
+    if any(not isinstance(name, str) for name in raw_tgs.values()):
+        raise HTTPException(400, "Talkgroup-Namen müssen Text sein.")
     buttons = normalise_quick_buttons(raw_buttons)
     custom = normalise_tgs(raw_tgs)
     if len(buttons) != len(raw_buttons):
