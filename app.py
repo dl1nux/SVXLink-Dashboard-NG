@@ -589,7 +589,21 @@ def parse(line):
         # Rufzeichen nur im Meldungstext nach dem Zeitstempel suchen, damit
         # beispielsweise die Jahreszahl 2026 nie als Rufzeichen erkannt wird.
         if "ECHOLINK" not in up:
-            message = line[syslog_stamp.end():] if syslog_stamp else line
+            # Bei ISO-8601-Syslog-Zeilen den Nachrichtentext hinter
+            # "svxlink[PID]:" verwenden; beim alten Format den Zeitstempel
+            # wie bisher abschneiden. syslog_stamp ist hier nicht global
+            # definiert, da der Zeitstempel nun zentral geparst wird.
+            message = line
+            process_prefix = re.search(r"\bsvxlink\[\d+\]:\s*", line, re.I)
+            if process_prefix:
+                message = line[process_prefix.end():]
+            else:
+                legacy_stamp = re.search(
+                    r"\b[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+20\d{2}\b",
+                    line,
+                )
+                if legacy_stamp:
+                    message = line[legacy_stamp.end():]
             cm = re.search(r"\b([A-Z0-9]{1,3}\d[A-Z0-9]{1,5})\b", message.upper())
             if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
                 callsign = cm.group(1)
