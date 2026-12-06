@@ -505,14 +505,18 @@ def parse(line):
     if talker:
         callsign = talker.group(2).upper()
         tg = talker.group(1)
-        if not current_tg or current_tg == "0" or tg == current_tg:
-            active_heard_station = callsign
-        heard.appendleft({
-            "time": stamp,
-            "callsign": callsign,
-            "tg": tg,
-            "tg_name": tgs().get(tg, ""),
-        })
+        # Die eigene Station wird separat und quellenbezogen über Squelch (Funk)
+        # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
+        # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
+        if callsign != station_callsign.upper():
+            if not current_tg or current_tg == "0" or tg == current_tg:
+                active_heard_station = callsign
+            heard.appendleft({
+                "time": stamp,
+                "callsign": callsign,
+                "tg": tg,
+                "tg_name": tgs().get(tg, ""),
+            })
     elif talker_stop:
         stop_tg = talker_stop.group(1)
         stop_callsign = talker_stop.group(2).upper()
