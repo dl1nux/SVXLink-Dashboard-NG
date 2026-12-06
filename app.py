@@ -1028,11 +1028,7 @@ def action(action: str, _: str = Depends(require_admin)):
         "restart-svxlink": (opts.get("restart_svxlink", True), ["sudo", "-n", "/bin/systemctl", "restart", svc]),
         "restart-dashboard": (
             opts.get("restart_dashboard", True),
-            [
-                "sudo", "-n", "/usr/bin/systemd-run", "--on-active=2s",
-                "--unit=svxlink-dashboard-restart", "--collect",
-                "/bin/systemctl", "restart", "svxlink-dashboard",
-            ],
+            ["sudo", "-n", "/usr/local/sbin/svxlink-dashboard-restart"],
         ),
         "reboot": (opts.get("reboot", True), ["sudo", "-n", "/sbin/reboot"]),
         "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
