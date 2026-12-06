@@ -35,6 +35,7 @@ heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
 active_echo_station = ""
 active_heard_station = ""
+station_callsign = ""
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
@@ -468,9 +469,17 @@ def parse(line):
                     "time": stamp, "callsign": speaker, "tg": "",
                     "tg_name": "", "source": "EchoLink",
                 })
+            elif not stations and station_callsign:
+                active_heard_station = station_callsign.upper()
+                heard.appendleft({
+                    "time": stamp, "callsign": station_callsign.upper(), "tg": current_tg,
+                    "tg_name": tgs().get(current_tg, ""), "source": "Funk",
+                })
         elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP|SQUELCH OPEN", up):
             runtime["repeater"] = "RX"
             active_echo_station = ""
+            if station_callsign and active_heard_station == station_callsign.upper():
+                active_heard_station = ""
 
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
         if any(w in up for w in ("DISCONNECT", "CONNECTION LOST", "NOT CONNECTED")):
@@ -568,8 +577,9 @@ def parse(line):
 
 
 def poll():
-    global cursor, log_status
+    global cursor, log_status, station_callsign
     try:
+        station_callsign = str(read_conf().get("callsign", "")).strip()
         p = logfile()
         if not p:
             log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
