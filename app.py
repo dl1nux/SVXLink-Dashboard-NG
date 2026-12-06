@@ -34,6 +34,8 @@ events = deque(maxlen=200)
 heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
 active_echo_station = ""
+active_echo_tx_station = ""
+active_rf_squelch = False
 active_heard_station = ""
 station_callsign = ""
 current_tg = ""
@@ -422,7 +424,7 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 
 
 def parse(line):
-    global current_tg, active_echo_station, active_heard_station
+    global current_tg, active_echo_station, active_echo_tx_station, active_rf_squelch, active_heard_station
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
@@ -454,36 +456,37 @@ def parse(line):
         current_tg = selected_tg.group(1)
         runtime["tg_active"] = current_tg
 
-    if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
-        if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
-            runtime["repeater"] = "TX"
-            # EchoLink-Audio kommt am lokalen TX an. Ist genau eine Station
-            # verbunden, kann sie eindeutig zugeordnet werden. Bei mehreren
-            # Stationen nur mit stationsbezogenem Talk-Start-Ereignis.
-            # Wenn genau eine EchoLink-Station verbunden ist, ordnet SVXLink
-            # den lokalen TX während dieser Verbindung in der Regel dem EchoLink-
-            # Audioweg zu. Bei mehreren Stationen ist der Sprecher nicht eindeutig.
-            speaker = active_echo_station if active_echo_station in stations else (
-                next(iter(stations)) if len(stations) == 1 else ""
-            )
-            if speaker:
-                active_echo_station = speaker
-                heard.appendleft({
-                    "time": stamp, "callsign": speaker, "tg": "",
-                    "tg_name": "", "source": "EchoLink",
-                })
-            elif station_callsign:
-                active_heard_station = station_callsign.upper()
-                heard.appendleft({
-                    "time": stamp, "callsign": station_callsign.upper(), "tg": current_tg,
-                    "tg_name": tgs().get(current_tg, ""), "source": "Funk",
-                })
-        elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP|SQUELCH OPEN", up):
-            runtime["repeater"] = "RX"
-            active_echo_station = ""
-            if station_callsign and active_heard_station == station_callsign.upper():
-                active_heard_station = ""
+    # RF-Aktivität wird ausschließlich über den Empfänger-Squelch erkannt.
+    # Tx1 ON/OFF allein sagt nicht, ob Audio von Funk oder EchoLink kommt.
+    if re.search(r"\bSQUELCH\s+IS\s+OPEN\b|\bSQUELCH\s+OPEN\b", up):
+        active_rf_squelch = True
+        if station_callsign:
+            active_heard_station = station_callsign.upper()
+            heard.appendleft({
+                "time": stamp, "callsign": station_callsign.upper(), "tg": current_tg,
+                "tg_name": tgs().get(current_tg, ""), "source": "Funk",
+            })
+    elif re.search(r"\bSQUELCH\s+IS\s+CLOSED\b|\bSQUELCH\s+CLOSED\b", up):
+        active_rf_squelch = False
+        if station_callsign and active_heard_station == station_callsign.upper():
+            active_heard_station = ""
 
+    if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
+        runtime["repeater"] = "TX"
+        # Eine einzelne verbundene EchoLink-Station kann dem TX zugeordnet
+        # werden, sofern nicht gleichzeitig ein lokales RF-Squelch offen ist.
+        speaker = active_echo_station if active_echo_station in stations else (
+            next(iter(stations)) if len(stations) == 1 else ""
+        )
+        if speaker and not active_rf_squelch:
+            active_echo_tx_station = speaker
+            heard.appendleft({
+                "time": stamp, "callsign": speaker, "tg": "",
+                "tg_name": "", "source": "EchoLink",
+            })
+    elif re.search(r"TRANSMITTER\s+OFF\b|TX\s+OFF\b|TX STOP", up):
+        runtime["repeater"] = "RX"
+        active_echo_tx_station = ""
     if any(w in up for w in ("REFLECTOR", "FUNKNETZ", "CONNECTING TO SERVER")):
         if any(w in up for w in ("DISCONNECT", "CONNECTION LOST", "NOT CONNECTED")):
             runtime["reflector"] = "Nicht verbunden"
@@ -660,6 +663,7 @@ def status():
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
         "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
+        "speaking_sources": ([{"callsign": station_callsign.upper(), "source": "Funk"}] if active_rf_squelch and station_callsign else []) + ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
