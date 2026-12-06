@@ -1,6 +1,7 @@
 svxlink:
   config_file: /etc/svxlink/svxlink.conf
   log_file: /var/log/svxlink
+  log_format: standard  # standard oder iso8601; iso8601 für journald/syslog mit Zeitstempel und Zeitzone
   service_name: svxlink
 dtmf:
   control_pty: auto  # liest DTMF_CTRL_PTY aus svxlink.conf; empfohlener Pfad: /run/svxlink-dtmf/dtmf_ctrl

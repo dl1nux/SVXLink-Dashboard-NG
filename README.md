@@ -257,6 +257,12 @@ Wichtige Einstellungen:
 
 - svxlink.config_file: Pfad zur nur lesend verwendeten SVXLink-Konfiguration.
 - svxlink.log_file: Logdatei oder Logverzeichnis.
+- svxlink.log_format: Optionales Format der Log-Zeitstempel. `standard` (Standardwert) verwendet die bisherige SVXLink-Zeitstempelerkennung. Mit `iso8601` wird das alternative Parsing für ISO-8601-/systemd-Journal-Zeilen aktiviert, z. B. `2026-12-06T10:14:35.909023+01:00 HOST svxlink[904]: ReflectorLogic: Talker start ...`. Der Zeitstempel wird inklusive Zeitzonenoffset eingelesen und für die Heard-Liste in die lokale Zeitzone des Raspberry Pi umgerechnet; angezeigt wird er wie bisher sekundengenau. Die Einstellung wirkt sowohl auf die Heard-Zeitstempel als auch auf die rückwärts eingelesene Log-Historie. Beispiel in `/etc/svxlink-dashboard/config.yaml`:
+  ```yaml
+  svxlink:
+    log_format: iso8601
+  ```
+  Die Einstellung ist optional; ohne diesen Eintrag bleibt das bisherige Parsing aktiv.
 - svxlink.service_name: systemd-Service; die mitgelieferte sudoers-Regel ist auf svxlink ausgelegt.
 - dtmf.control_pty: auto liest DTMF_CTRL_PTY aus den konfigurierten Logics; ein absoluter Pfad überschreibt die automatische Ermittlung.
 - dtmf.talkgroup.prefix, start und suffix: bilden den DTMF-Code zur Talkgroup-Auswahl.
