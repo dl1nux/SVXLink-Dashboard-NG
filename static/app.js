@@ -63,7 +63,8 @@ function renderHeardList(items){
   const tg=String(h.tg||"").trim();
   const tgButton=/^\d{1,8}$/.test(tg)?'<button type="button" class="heard-tg-button" data-heard-tg="'+esc(tg)+'" title="Zu Talkgroup '+esc(tg)+' wechseln">↪</button>':"";
   const sourceBadge=h.source==="EchoLink"?' <span class="heard-source-badge">EchoLink</span>':"";
-  return '<tr><td>'+esc(h.time)+'</td><td>'+link+sourceBadge+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
+  const speaking=String(window.__svxStatus?.speaking_station||"").toUpperCase()===raw.toUpperCase();
+  return '<tr'+(speaking?' class="heard-speaking"':'')+'><td>'+esc(h.time)+'</td><td>'+link+sourceBadge+(speaking?' <span class="heard-speaking-badge">SPRICHT</span>':"")+'</td><td><span class="heard-tg-value">'+esc(tg)+'</span>'+tgButton+'</td><td>'+esc(h.tg_name)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Noch keine Stationen erkannt</td></tr>';
 }
 const heardToggle=$("heard-view-toggle");
