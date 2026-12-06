@@ -489,7 +489,7 @@ def parse(line):
 
     # Track the active reflector talker until its matching stop event.
     talker_stop = re.search(
-        r"\\bTalker\\s+stop\\s+on\\s+TG\\s*#\\s*\\d{1,8}\\s*:\\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
+        r"\bTalker\s+stop\s+on\s+TG\s*#\s*\d{1,8}\s*:\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
         line, re.I,
     )
     # A single heard entry is created when a talker starts, never on talker stop.
