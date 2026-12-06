@@ -508,7 +508,18 @@ def parse(line):
         # Die eigene Station wird separat und quellenbezogen über Squelch (Funk)
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
-        if callsign != station_callsign.upper():
+        own_call = station_callsign.strip().upper()
+        # Bei TG-Betrieb kann derselbe lokale Sendevorgang zusätzlich als
+        # Reflector-Talker erscheinen. Eigene Station nicht doppelt erfassen;
+        # außerdem einen bereits im selben Log-Zeitstempel erfassten lokalen
+        # Funk-/EchoLink-Eintrag nicht nochmals als unmarkierten TG-Eintrag anlegen.
+        already_tracked_local = any(
+            str(item.get("callsign", "")).strip().upper() == callsign
+            and str(item.get("time", "")) == stamp
+            and item.get("source") in ("Funk", "EchoLink")
+            for item in list(heard)[:20]
+        )
+        if callsign != own_call and not already_tracked_local:
             if not current_tg or current_tg == "0" or tg == current_tg:
                 active_heard_station = callsign
             heard.appendleft({
