@@ -54,6 +54,14 @@ NEW_REQ="$("${GIT[@]}" rev-parse "$TARGET:requirements.txt" 2>/dev/null || true)
 write_state updating "Neue Version wird heruntergeladen." "$BEFORE" "$TARGET"
 "${GIT[@]}" merge --ff-only "origin/$BRANCH" || fail "Fast-Forward-Update konnte nicht angewendet werden."
 AFTER="$("${GIT[@]}" rev-parse HEAD)"
+# Synchronize the fixed-purpose restart helper and its narrow sudoers rule.
+install -o root -g root -m 0755 "$ROOT/deploy/svxlink-dashboard-restart" /usr/local/sbin/svxlink-dashboard-restart
+SUDOERS_TMP="$(mktemp)"
+trap 'rm -f "$SUDOERS_TMP"' EXIT
+install -o root -g root -m 0440 "$ROOT/deploy/sudoers-svxlink-dashboard" "$SUDOERS_TMP"
+visudo -cf "$SUDOERS_TMP" >/dev/null || fail "sudoers-Datei nach Update ungültig."
+install -o root -g root -m 0440 "$SUDOERS_TMP" /etc/sudoers.d/svxlink-dashboard
+visudo -cf /etc/sudoers.d/svxlink-dashboard >/dev/null || fail "Installierte sudoers-Datei ungültig."
 if [[ "$OLD_REQ" != "$NEW_REQ" ]]; then
  write_state updating "Python-Abhängigkeiten werden aktualisiert." "$BEFORE" "$AFTER"
  runuser -u "$OWNER" -- "$PIP" install -r "$ROOT/requirements.txt" || fail "Python-Abhängigkeiten konnten nicht aktualisiert werden."
