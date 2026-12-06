@@ -566,17 +566,16 @@ def parse(line, log_format: str = "standard"):
                 retained = [item for item in heard if item is not local_rf_entry]
                 heard.clear()
                 heard.extend(retained)
-        # Das in der ReflectorLogic konfigurierte Rufzeichen (z. B. DL1NUX-BS)
-        # soll als eigener TG-Heard-Eintrag sichtbar bleiben. Nur eine exakt
-        # identische Meldung des Stationsrufzeichens selbst wird unterdrückt.
-        # EchoLink-Einträge bleiben als separate Quelle erhalten.
+        # Reflector-Talker-Ereignisse werden auch für das eigene
+        # Stationsrufzeichen angezeigt (z. B. DB0NU auf einer aktiven TG).
+        # Nur ein zeitgleich bereits erfasster EchoLink-Eintrag wird dedupliziert.
         already_tracked_local = any(
             str(item.get("callsign", "")).strip().upper() == callsign
             and str(item.get("time", "")) == stamp
             and item.get("source") == "EchoLink"
             for item in list(heard)[:20]
         )
-        if callsign != own_call and not already_tracked_local:
+        if not already_tracked_local:
             if not current_tg or current_tg == "0" or tg == current_tg:
                 active_heard_station = callsign
             heard.appendleft({
