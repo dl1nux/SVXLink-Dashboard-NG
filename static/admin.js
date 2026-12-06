@@ -78,6 +78,48 @@ if(saveQuickButtons)saveQuickButtons.onclick=async()=>{
  finally{saveQuickButtons.disabled=false}
 };
 
+
+// Personal settings backup: browser download and file picker upload.
+const settingsExport = $("settings-export");
+const settingsImport = $("settings-import");
+const settingsFile = $("settings-file");
+const settingsMessage = $("settings-transfer-message");
+if (settingsExport) settingsExport.onclick = async () => {
+ settingsExport.disabled = true;
+ settingsMessage.textContent = "Export wird vorbereitet …"; settingsMessage.className = "notice";
+ try {
+  const payload = await req("/api/admin/settings/export");
+  const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], {type:"application/json;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a"); link.href = url; link.download = "svxlink-dashboard-einstellungen.json";
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  settingsMessage.textContent = "Exportdatei wurde erstellt. Bewahre sie für den Gerätewechsel sicher auf.";
+  settingsMessage.className = "notice success";
+ } catch (e) { settingsMessage.textContent = e.message; settingsMessage.className = "notice error"; }
+ finally { settingsExport.disabled = false; }
+};
+if (settingsImport && settingsFile) {
+ settingsImport.onclick = () => { settingsFile.value = ""; settingsFile.click(); };
+ settingsFile.onchange = async () => {
+  const file = settingsFile.files && settingsFile.files[0]; if (!file) return;
+  if (file.size > 1024 * 1024) { settingsMessage.textContent = "Die Datei ist größer als 1 MiB."; settingsMessage.className = "notice error"; return; }
+  try {
+   const payload = JSON.parse(await file.text());
+   if (!payload || payload.format !== "svxlink-dashboard-personal-settings" || payload.schema_version !== 1 || !Array.isArray(payload.quick_buttons) || !payload.custom_talkgroups || typeof payload.custom_talkgroups !== "object" || Array.isArray(payload.custom_talkgroups)) throw Error("Die Datei ist kein gültiger SVXLink-Dashboard-Einstellungenexport.");
+   const buttonCount = payload.quick_buttons.length, tgCount = Object.keys(payload.custom_talkgroups).length;
+   if (buttonCount > 30 || tgCount > 1000) throw Error("Die Datei enthält zu viele Einträge.");
+   const ok = confirm("Import aus " + file.name + "?\\n\\n" + buttonCount + " DTMF-Schnellwahltasten\\n" + tgCount + " eigene Talkgroups\\n\\nDie aktuell gespeicherten eigenen Einstellungen werden vollständig ersetzt. Offizielle Talkgroups und SVXLink-Konfiguration bleiben unverändert.");
+   if (!ok) return;
+   settingsImport.disabled = true; settingsMessage.textContent = "Einstellungen werden importiert …"; settingsMessage.className = "notice";
+   const result = await req("/api/admin/settings/import", {method:"POST", body:JSON.stringify(payload)});
+   settingsMessage.textContent = "Import erfolgreich: " + result.quick_button_count + " Schnellwahltasten und " + result.talkgroup_count + " eigene Talkgroups übernommen.";
+   settingsMessage.className = "notice success";
+   await loadQuickButtons(); await load();
+  } catch (e) { settingsMessage.textContent = e.message; settingsMessage.className = "notice error"; }
+  finally { settingsImport.disabled = false; settingsFile.value = ""; }
+ };
+}
+
 async function load(){
  try{
   const d=await req("/api/admin/talkgroups");
