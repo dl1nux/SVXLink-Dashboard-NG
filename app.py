@@ -423,23 +423,51 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
     return Path(candidates[0]), "auto", ""
 
 
-def parse(line):
-    global current_tg, active_echo_station, active_echo_tx_station, active_rf_squelch, active_heard_station
-    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+def configured_log_timestamp(line: str) -> datetime | None:
+    """Parse a log timestamp using the selected SVXLink log format."""
+    mode = str(config().get("svxlink", {}).get("log_format", "standard")).strip().lower()
+    if mode in ("iso8601", "iso-8601"):
+        match = re.match(
+            r"^\s*(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)",
+            line,
+        )
+        if match:
+            value = match.group(1)
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if parsed.tzinfo is not None:
+                    parsed = parsed.astimezone().replace(tzinfo=None)
+                return parsed
+            except ValueError:
+                return None
+        return None
 
-    # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
     syslog_stamp = re.search(
         r"\b[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+20\d{2}\b",
         line,
     )
-    iso_stamp = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d|\d\d:\d\d:\d\d)", line)
     if syslog_stamp:
         try:
-            stamp = datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y").strftime("%Y-%m-%d %H:%M:%S")
+            return datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y")
         except ValueError:
-            pass
-    elif iso_stamp:
-        stamp = iso_stamp.group(1)
+            return None
+    iso_stamp = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d)", line)
+    if iso_stamp:
+        value = iso_stamp.group(1).replace("/", "-").replace("T", " ")
+        try:
+            return datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None
+    return None
+
+
+def parse(line):
+    global current_tg, active_echo_station, active_echo_tx_station, active_rf_squelch, active_heard_station
+    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+    parsed_stamp = configured_log_timestamp(line)
+    if parsed_stamp is not None:
+        stamp = parsed_stamp.strftime("%Y-%m-%d %H:%M:%S")
 
     up = line.upper()
 
@@ -623,21 +651,7 @@ def parse(line):
 
 def log_timestamp(line: str) -> datetime | None:
     """Extract the local wall-clock timestamp used by SVXLink log lines."""
-    syslog_stamp = re.search(r"\b[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+20\d{2}\b", line)
-    if syslog_stamp:
-        try:
-            return datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y")
-        except ValueError:
-            return None
-    iso_stamp = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d)", line)
-    if iso_stamp:
-        value = iso_stamp.group(1).replace("/", "-").replace("T", " ")
-        try:
-            return datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-        except ValueError:
-            return None
-    return None
-
+    return configured_log_timestamp(line)
 
 def find_history_start(path: Path, days: int) -> int:
     """Find the byte offset for the configured history window by scanning backward."""
