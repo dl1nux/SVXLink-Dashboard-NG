@@ -102,11 +102,20 @@ Der Installer kann neben einem vorhandenen PHP-Dashboard installiert werden. Er 
    ```
    Prüfe außerdem, ob unter `/var/www/html` wirklich nur das alte Dashboard liegt. Das Verzeichnis kann weitere Webseiten oder Dateien enthalten.
 2. **Altes Dashboard entfernen (nur wenn es dort ausschließlich liegt).** Entferne nur die Dateien des alten Dashboards. Lösche nicht pauschal `/var/www/html`, wenn dort noch andere Inhalte gebraucht werden. Der neue Installer benötigt dieses Verzeichnis nicht.
-3. **PHP optional entfernen.** Das neue Dashboard benötigt kein PHP. Wenn auf dem Raspberry Pi keine andere PHP-Anwendung mehr läuft, kannst du das bisherige Apache-PHP-Modul deaktivieren und die installierten PHP-Pakete entfernen. Prüfe zuerst die tatsächlich installierten Pakete:
+3. **PHP optional entfernen.** Das neue Dashboard benötigt kein PHP. Wenn auf dem Raspberry Pi keine andere PHP-Anwendung mehr läuft, deaktiviere zuerst das Apache-PHP-Modul und entferne danach die installierten PHP-Pakete.
+
+   **Apache-PHP-Modul deaktivieren:** Prüfe zuerst die tatsächlich installierten PHP-Pakete und die Versionsnummer des Apache-Moduls:
    ```bash
    dpkg -l | grep -i php
    ```
-   Deaktiviere das angezeigte Apache-Modul mit dessen exaktem Versionsnamen, zum Beispiel `sudo a2dismod php8.4`, und lade Apache neu. Entferne anschließend nur die in der Paketliste tatsächlich installierten PHP-Pakete, indem du ihre Namen einzeln an `sudo apt purge` übergibst. **Keine Wildcards wie `'php*'` verwenden.** PHP nicht entfernen, wenn andere Webseiten es noch benötigen. `apt autoremove` ist für die Dashboard-Installation nicht erforderlich.
+   Bei einem Paket wie `libapache2-mod-php8.5` lautet der Modulname `php8.5`. Deaktiviere genau dieses Modul und lade Apache neu:
+   ```bash
+   sudo a2dismod php8.5
+   sudo systemctl reload apache2
+   ```
+   Die Versionsnummer im Befehl muss zu deinem installierten Paket passen (zum Beispiel `php8.4` oder `php8.5`). Falls kein Paket `libapache2-mod-php...` installiert ist, gibt es möglicherweise kein entsprechendes Apache-Modul zum Deaktivieren; fahre dann nicht blind mit `a2dismod` fort.
+
+   **PHP-Pakete entfernen:** Entferne anschließend nur die in der Paketliste tatsächlich installierten PHP-Pakete, indem du ihre Namen einzeln an `sudo apt purge` übergibst. Prüfe die von APT angezeigte Entfernungsliste vor der Bestätigung. **Keine Wildcards wie `'php*'` verwenden.** PHP nicht entfernen, wenn andere Webseiten es noch benötigen. `apt autoremove` ist für die Dashboard-Installation nicht erforderlich.
 4. **Neues Dashboard installieren.** Folge der Schnellinstallation und dem Prüfmodus weiter oben. Der Installer richtet einen eigenen Backend-Dienst und einen Apache-vHost ein. Er ändert weder die originale `/etc/svxlink/svxlink.conf` noch den Apache-Benutzer. Auf Raspberry Pi OS ist Apache normalerweise `www-data`; falls die vorhandene Installation bewusst einen anderen Apache-Benutzer verwendet, wird dieser vom Installer nicht automatisch umgestellt.
 5. **Apache-Zieladresse beachten.** Bei der Abfrage `Apache-ServerName` den Hostnamen oder die IP-Adresse eingeben, die später im Browser verwendet wird. Wenn du das Dashboard beispielsweise über `http://10.0.0.100/` aufrufst, gib `10.0.0.100` ein und nicht den Standardwert `hotspot`.
 6. **Alte Apache-Site gegebenenfalls gezielt deaktivieren.** Der Installer lässt bestehende Sites absichtlich aktiv. Wenn `apache2ctl -S` zeigt, dass `000-default.conf` als Standard-vHost vor dem Dashboard ausgewählt wird, und diese Standardseite nicht mehr gebraucht wird, deaktiviere nur diese Site:
