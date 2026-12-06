@@ -12,7 +12,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -584,6 +584,54 @@ def parse(line):
         stations.pop(disconnected.group(1).upper(), None)
 
 
+def log_timestamp(line: str) -> datetime | None:
+    """Extract the local wall-clock timestamp used by SVXLink log lines."""
+    syslog_stamp = re.search(r"\b[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+20\d{2}\b", line)
+    if syslog_stamp:
+        try:
+            return datetime.strptime(syslog_stamp.group(0), "%a %b %d %H:%M:%S %Y")
+        except ValueError:
+            return None
+    iso_stamp = re.search(r"(20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d)", line)
+    if iso_stamp:
+        value = iso_stamp.group(1).replace("/", "-").replace("T", " ")
+        try:
+            return datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None
+    return None
+
+
+def find_history_start(path: Path, days: int) -> int:
+    """Find the byte offset for the configured history window by scanning backward."""
+    cutoff = datetime.now() - timedelta(days=days)
+    position = path.stat().st_size
+    pending = b""
+    block_size = 64 * 1024
+    with path.open("rb") as stream:
+        while position > 0:
+            start = max(0, position - block_size)
+            stream.seek(start)
+            combined = stream.read(position - start) + pending
+            parts = combined.splitlines(keepends=True)
+            if start > 0 and parts:
+                pending = parts.pop(0)
+                base_offset = start + len(pending)
+            else:
+                pending = b""
+                base_offset = start
+            offsets = []
+            offset = base_offset
+            for part in parts:
+                offsets.append((offset, part))
+                offset += len(part)
+            for line_offset, part in reversed(offsets):
+                stamp = log_timestamp(part.decode("utf-8", errors="replace").strip())
+                if stamp is not None and stamp < cutoff:
+                    return line_offset + len(part)
+            position = start
+    return 0
+
 def poll():
     global cursor, log_status, station_callsign
     try:
@@ -595,7 +643,12 @@ def poll():
         st = p.stat()
         ident = (str(p), st.st_ino)
         if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
-            cursor = (*ident, 0)
+            history_days = config().get("refresh", {}).get("history_days", 3)
+            try:
+                history_days = max(1, min(365, int(history_days)))
+            except (TypeError, ValueError):
+                history_days = 3
+            cursor = (*ident, find_history_start(p, history_days))
         with p.open(errors="replace") as f:
             f.seek(cursor[2])
             for line in f:
