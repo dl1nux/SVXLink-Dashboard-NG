@@ -536,3 +536,6 @@
 .settings-transfer{margin-top:0}
 .settings-transfer .toolbar{gap:8px;margin:8px 0}
 .settings-transfer .notice{font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+
+.heard-source-badge.radio{background:#e2f3e7;color:#185c32;border-color:#a9d4b5}
+.heard-source-badge.echolink{background:#dcecff;color:#164b82;border-color:#a9c9ed}
