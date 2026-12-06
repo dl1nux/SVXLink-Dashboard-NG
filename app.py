@@ -35,6 +35,7 @@ heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
 active_echo_station = ""
 active_heard_station = ""
+local_station_active = False
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
@@ -421,7 +422,7 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 
 
 def parse(line):
-    global current_tg, active_echo_station, active_heard_station
+    global current_tg, active_echo_station, active_heard_station, local_station_active
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
@@ -459,6 +460,13 @@ def parse(line):
         current_tg = generic_tg.group(1)
         runtime["tg_active"] = current_tg
 
+    if re.search(r"SQUELCH(?:\s+IS)?\s+OPEN\b", up):
+        local_station_active = True
+        active_heard_station = ""
+    elif re.search(r"SQUELCH(?:\s+IS)?\s+CLOSED\b", up):
+        local_station_active = False
+        active_heard_station = ""
+
     if "REPEATER" in up or "SQUELCH" in up or "TRANSMITTER" in up:
         if re.search(r"TRANSMITTER\s+ON\b|TX\s+ON\b|TX START|TRANSMITTING", up):
             runtime["repeater"] = "TX"
@@ -493,7 +501,7 @@ def parse(line):
         line, re.I,
     )
     # A single heard entry is created when a talker starts, never on talker stop.
-    if talker:
+    if talker and not local_station_active:
         callsign = talker.group(2).upper()
         tg = talker.group(1)
         active_heard_station = callsign
@@ -646,13 +654,14 @@ def status():
         "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
         "summary": dashboard_summary(conf),
         "events": list(events)[:r.get("event_limit", 80)],
-        "heard": list(heard)[:5000],
+        "heard": ([h for h in heard if h.get("source") == "Local"] if local_station_active else list(heard))[:5000],
+        "local_station_active": local_station_active,
         "talkgroups": {**official, **custom},
         "custom_talkgroups": sorted(custom.keys(), key=int),
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
-        "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
+        "speaking_station": active_heard_station if local_station_active else (active_echo_station if runtime.get("repeater") == "TX" else ""),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
