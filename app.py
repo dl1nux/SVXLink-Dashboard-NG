@@ -512,6 +512,18 @@ def parse(line):
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
         own_call = station_callsign.strip().upper()
+        # Wenn zur lokalen Squelch-Aktivität ein Reflector-Talker-Ereignis
+        # eintrifft, gehört die Aussendung zur Reflector-TG. Den zuvor
+        # vorsorglich angelegten lokalen TG-0-Eintrag derselben Aktivität
+        # entfernen, damit nur das Reflector-Rufzeichen sichtbar bleibt.
+        if active_rf_squelch and callsign != own_call and own_call:
+            local_rf_entry = next((
+                item for item in heard
+                if str(item.get("callsign", "")).strip().upper() == own_call
+                and item.get("source") == "RF"
+            ), None)
+            if local_rf_entry is not None:
+                heard.remove(local_rf_entry)
         # Das in der ReflectorLogic konfigurierte Rufzeichen (z. B. DL1NUX-BS)
         # soll als eigener TG-Heard-Eintrag sichtbar bleiben. Nur eine exakt
         # identische Meldung des Stationsrufzeichens selbst wird unterdrückt.
