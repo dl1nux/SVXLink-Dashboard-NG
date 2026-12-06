@@ -735,7 +735,7 @@ def status():
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
         "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
-        "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []),
+        "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []) + ([{"callsign": station_callsign.upper(), "source": "RF"}] if active_rf_squelch and station_callsign else []),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
