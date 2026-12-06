@@ -34,6 +34,7 @@ events = deque(maxlen=200)
 heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
 active_echo_station = ""
+active_heard_station = ""
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
@@ -420,7 +421,7 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 
 
 def parse(line):
-    global current_tg, active_echo_station
+    global current_tg, active_echo_station, active_heard_station
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
@@ -486,16 +487,25 @@ def parse(line):
     if any(w in up for w in ("TALKGROUP", "TALKER START", "TALKER STOP", "SELECTING TG", "CONNECT", "DISCONNECT", "ECHOLINK", "DTMF", "SQUELCH", "ACTIVAT", "DEACTIVAT")):
         events.appendleft({"time": stamp, "message": line.strip()[-300:]})
 
+    # Track the active reflector talker until its matching stop event.
+    talker_stop = re.search(
+        r"\\bTalker\\s+stop\\s+on\\s+TG\\s*#\\s*\\d{1,8}\\s*:\\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
+        line, re.I,
+    )
     # A single heard entry is created when a talker starts, never on talker stop.
     if talker:
         callsign = talker.group(2).upper()
         tg = talker.group(1)
+        active_heard_station = callsign
         heard.appendleft({
             "time": stamp,
             "callsign": callsign,
             "tg": tg,
             "tg_name": tgs().get(tg, ""),
         })
+    elif talker_stop:
+        if active_heard_station == talker_stop.group(1).upper():
+            active_heard_station = ""
     else:
         # EchoLink-Verbindungs- und QSO-Statuszeilen sind keine Heard-Meldungen.
         # Rufzeichen nur im Meldungstext nach dem Zeitstempel suchen, damit
@@ -636,6 +646,7 @@ def status():
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
+        "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
