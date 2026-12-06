@@ -9,6 +9,7 @@ import re
 import secrets
 import subprocess
 import tempfile
+import threading
 import urllib.error
 import urllib.request
 from collections import deque
@@ -42,6 +43,7 @@ current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
 cursor = None
 log_status = {"ok": False, "message": "Log noch nicht geprüft"}
+state_lock = threading.RLock()
 
 
 def config() -> dict[str, Any]:
@@ -539,10 +541,12 @@ def parse(line):
         # Ein Reflector-Talker-Ereignis bestätigt Reflector-Betrieb. Bereits
         # angezeigte lokale TG-0-Einträge passen in diesem Betriebszustand
         # nicht zur gewünschten Heard-Darstellung und werden ausgeblendet.
-        heard_copy = list(heard)
-        for item in heard_copy:
-            if (item.get("source") == "RF" and str(item.get("tg", "")) == "0"):
-                heard.remove(item)
+        heard_copy = [
+            item for item in heard
+            if not (item.get("source") == "RF" and str(item.get("tg", "")) == "0")
+        ]
+        heard.clear()
+        heard.extend(heard_copy)
         # Die eigene Station wird separat und quellenbezogen über Squelch (Funk)
         # bzw. TX bei aktiver EchoLink-Verbindung erfasst. Den parallel
         # auftauchenden Reflector-Talker-Eintrag nicht zusätzlich übernehmen.
@@ -558,7 +562,9 @@ def parse(line):
                 and item.get("source") == "RF"
             ), None)
             if local_rf_entry is not None:
-                heard.remove(local_rf_entry)
+                retained = [item for item in heard if item is not local_rf_entry]
+                heard.clear()
+                heard.extend(retained)
         # Das in der ReflectorLogic konfigurierte Rufzeichen (z. B. DL1NUX-BS)
         # soll als eigener TG-Heard-Eintrag sichtbar bleiben. Nur eine exakt
         # identische Meldung des Stationsrufzeichens selbst wird unterdrückt.
@@ -698,32 +704,33 @@ def find_history_start(path: Path, days: int) -> int:
     return 0
 
 def poll():
-    global cursor, log_status, station_callsign
-    try:
-        station_callsign = str(read_conf().get("callsign", "")).strip()
-        p = logfile()
-        if not p:
-            log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
-            return
-        st = p.stat()
-        ident = (str(p), st.st_ino)
-        if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
-            history_days = config().get("refresh", {}).get("history_days", 3)
-            try:
-                history_days = max(1, min(365, int(history_days)))
-            except (TypeError, ValueError):
-                history_days = 3
-            cursor = (*ident, find_history_start(p, history_days))
-        with p.open(errors="replace") as f:
-            f.seek(cursor[2])
-            for line in f:
-                parse(line)
-            cursor = (*ident, f.tell())
-        log_status = {"ok": True, "message": f"Logdatei lesbar: {p}"}
-    except PermissionError as exc:
-        log_status = {"ok": False, "message": str(exc)}
-    except OSError as exc:
-        log_status = {"ok": False, "message": f"SVXLink-Log kann nicht gelesen werden: {exc}"}
+    with state_lock:
+        global cursor, log_status, station_callsign
+        try:
+            station_callsign = str(read_conf().get("callsign", "")).strip()
+            p = logfile()
+            if not p:
+                log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
+                return
+            st = p.stat()
+            ident = (str(p), st.st_ino)
+            if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
+                history_days = config().get("refresh", {}).get("history_days", 3)
+                try:
+                    history_days = max(1, min(365, int(history_days)))
+                except (TypeError, ValueError):
+                    history_days = 3
+                cursor = (*ident, find_history_start(p, history_days))
+            with p.open(errors="replace") as f:
+                f.seek(cursor[2])
+                for line in f:
+                    parse(line)
+                cursor = (*ident, f.tell())
+            log_status = {"ok": True, "message": f"Logdatei lesbar: {p}"}
+        except PermissionError as exc:
+            log_status = {"ok": False, "message": str(exc)}
+        except OSError as exc:
+            log_status = {"ok": False, "message": f"SVXLink-Log kann nicht gelesen werden: {exc}"}
 
 
 @app.get("/")
@@ -748,48 +755,49 @@ def admin_page():
 
 @app.get("/api/status")
 def status():
-    poll()
-    c = config()
-    r = c.get("refresh", {})
-    conf = read_conf()
-    official, custom, meta = talkgroup_sources()
-    pty_path, pty_source, pty_error = resolve_control_pty(conf)
-    diagnostics = []
-    if conf.get("error"):
-        diagnostics.append({"level": "error", "source": "svxlink.conf", "message": conf["error"]})
-    if not log_status.get("ok"):
-        diagnostics.append({"level": "warning", "source": "SVXLink-Log", "message": log_status["message"]})
-    if pty_error:
-        diagnostics.append({"level": "error", "source": "DTMF-PTY", "message": pty_error})
-    if pty_path:
-        try:
-            if not pty_path.exists():
-                diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad existiert aktuell nicht: {pty_path}"})
-            elif not os.access(pty_path, os.W_OK):
-                diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"Keine Schreibberechtigung auf DTMF-PTY: {pty_path}"})
-        except OSError as exc:
-            diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad kann nicht geprüft werden ({pty_path}): {exc}"})
-    return {
-        "config": conf,
-        "diagnostics": diagnostics,
-        "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
-        "summary": dashboard_summary(conf),
-        "events": list(events)[:r.get("event_limit", 80)],
-        "heard": list(heard)[:5000],
-        "talkgroups": {**official, **custom},
-        "custom_talkgroups": sorted(custom.keys(), key=int),
-        "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
-                              "last_import": meta.get("last_import")},
-        "current_tg": current_tg,
-        "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
-        "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []) + ([{"callsign": station_callsign.upper(), "source": "RF"}] if active_rf_squelch and station_callsign else []),
-        "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
-            {"callsign": call, "name": name} for call, name in sorted(stations.items())
-        ]},
-        "system": sysinfo(), "dtmf": {**c.get("dtmf", {}), "quick_buttons": quick_buttons()},
-        "service": c.get("svxlink", {}).get("service_name", "svxlink"),
-        "refresh": {"status_seconds": max(0.5, min(30, float(r.get("status_seconds", 3))))},
-    }
+    with state_lock:
+        poll()
+        c = config()
+        r = c.get("refresh", {})
+        conf = read_conf()
+        official, custom, meta = talkgroup_sources()
+        pty_path, pty_source, pty_error = resolve_control_pty(conf)
+        diagnostics = []
+        if conf.get("error"):
+            diagnostics.append({"level": "error", "source": "svxlink.conf", "message": conf["error"]})
+        if not log_status.get("ok"):
+            diagnostics.append({"level": "warning", "source": "SVXLink-Log", "message": log_status["message"]})
+        if pty_error:
+            diagnostics.append({"level": "error", "source": "DTMF-PTY", "message": pty_error})
+        if pty_path:
+            try:
+                if not pty_path.exists():
+                    diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad existiert aktuell nicht: {pty_path}"})
+                elif not os.access(pty_path, os.W_OK):
+                    diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"Keine Schreibberechtigung auf DTMF-PTY: {pty_path}"})
+            except OSError as exc:
+                diagnostics.append({"level": "warning", "source": "DTMF-PTY", "message": f"PTY-Pfad kann nicht geprüft werden ({pty_path}): {exc}"})
+        return {
+            "config": conf,
+            "diagnostics": diagnostics,
+            "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
+            "summary": dashboard_summary(conf),
+            "events": list(events)[:r.get("event_limit", 80)],
+            "heard": list(heard)[:5000],
+            "talkgroups": {**official, **custom},
+            "custom_talkgroups": sorted(custom.keys(), key=int),
+            "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
+                                  "last_import": meta.get("last_import")},
+            "current_tg": current_tg,
+            "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
+            "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []) + ([{"callsign": station_callsign.upper(), "source": "RF"}] if active_rf_squelch and station_callsign else []),
+            "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
+                {"callsign": call, "name": name} for call, name in sorted(stations.items())
+            ]},
+            "system": sysinfo(), "dtmf": {**c.get("dtmf", {}), "quick_buttons": quick_buttons()},
+            "service": c.get("svxlink", {}).get("service_name", "svxlink"),
+            "refresh": {"status_seconds": max(0.5, min(30, float(r.get("status_seconds", 3))))},
+        }
 
 
 @app.get("/api/admin/quick-buttons")
