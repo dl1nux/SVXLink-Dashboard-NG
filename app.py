@@ -35,6 +35,7 @@ heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
 active_echo_station = ""
 active_heard_station = ""
+active_local_station = ""
 local_station_active = False
 current_tg = ""
 runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkannt", "tg_active": ""}
@@ -422,7 +423,7 @@ def resolve_control_pty(conf: dict[str, Any] | None = None) -> tuple[Path | None
 
 
 def parse(line):
-    global current_tg, active_echo_station, active_heard_station, local_station_active
+    global current_tg, active_echo_station, active_heard_station, active_local_station, local_station_active
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     # SVXLink commonly logs timestamps as: Sat Dec  5 21:50:45 2026
@@ -511,7 +512,7 @@ def parse(line):
             "tg": tg,
             "tg_name": tgs().get(tg, ""),
         })
-    elif talker_stop:
+    elif talker_stop and not local_station_active:
         if active_heard_station == talker_stop.group(1).upper():
             active_heard_station = ""
     else:
@@ -524,7 +525,7 @@ def parse(line):
             if cm and any(w in up for w in ("HEARD", "QSO", "CALLSIGN", "CALL SIGN")):
                 callsign = cm.group(1)
                 if local_station_active:
-                    active_heard_station = callsign
+                    active_local_station = callsign
                     heard.appendleft({"time": stamp, "callsign": callsign, "tg": current_tg,
                                       "tg_name": tgs().get(current_tg, ""), "source": "Local"})
                 else:
@@ -661,7 +662,7 @@ def status():
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
                               "last_import": meta.get("last_import")},
         "current_tg": current_tg,
-        "speaking_station": active_heard_station if local_station_active else (active_echo_station if runtime.get("repeater") == "TX" else ""),
+        "speaking_station": active_local_station if local_station_active else (active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else "")),
         "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
             {"callsign": call, "name": name} for call, name in sorted(stations.items())
         ]},
