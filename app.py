@@ -554,6 +554,8 @@ def parse(line):
             stations.pop(callsign, None)
             if active_echo_station == callsign:
                 active_echo_station = ""
+            if active_echo_tx_station == callsign:
+                active_echo_tx_station = ""
 
     # Stationsbezogene Sprach-/Sendeereignisse, sofern sie im Log vorhanden sind.
     talk_start = re.search(
