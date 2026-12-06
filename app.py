@@ -466,8 +466,7 @@ def parse(line):
         # Rufzeichen (z. B. DL1NUX-BS), damit keine Doppelzeile entsteht.
         was_closed = not active_rf_squelch
         active_rf_squelch = True
-        if (was_closed and current_tg in ("", "0")
-                and runtime.get("reflector") != "Verbunden" and station_callsign):
+        if was_closed and current_tg in ("", "0") and station_callsign:
             heard.appendleft({
                 "time": stamp, "callsign": station_callsign.upper(), "tg": "0",
                 "tg_name": tgs().get("0", ""), "source": "RF",
