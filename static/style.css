@@ -517,3 +517,6 @@
 
 /* Repeater-Status: aktives Senden deutlich rot mit kontrastreicher Schrift. */
 .status-value.tx{background:#b00000;color:#fff;border-color:#780000}
+
+/* Sidebar-Infobox wie die übrigen Dashboard-Boxen eckig darstellen. */
+.info-panel{border-radius:0}
