@@ -460,11 +460,12 @@ def parse(line):
             # EchoLink-Audio kommt am lokalen TX an. Ist genau eine Station
             # verbunden, kann sie eindeutig zugeordnet werden. Bei mehreren
             # Stationen nur mit stationsbezogenem Talk-Start-Ereignis.
-            # EchoLink nur zuordnen, wenn ein stationsbezogenes Talk-Start-Ereignis
-            # diese Station tatsächlich als Sprecher markiert hat. Eine einzelne
-            # verbundene Station reicht nicht als Beweis: Das lokale Funkgerät kann
-            # gleichzeitig senden und dasselbe Rufzeichen verwenden.
-            speaker = active_echo_station if active_echo_station in stations else ""
+            # Wenn genau eine EchoLink-Station verbunden ist, ordnet SVXLink
+            # den lokalen TX während dieser Verbindung in der Regel dem EchoLink-
+            # Audioweg zu. Bei mehreren Stationen ist der Sprecher nicht eindeutig.
+            speaker = active_echo_station if active_echo_station in stations else (
+                next(iter(stations)) if len(stations) == 1 else ""
+            )
             if speaker:
                 active_echo_station = speaker
                 heard.appendleft({
