@@ -49,6 +49,8 @@ Support erfolgt ausschließlich über GitHub. Das Dashboard ist kostenfrei und k
 **vy 73 de Attila DL1NUX**
 
 
+## SVXLINK Dashboard von DL1NUX
+
 PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache stellt die Oberfläche als Reverse Proxy bereit.
 
 ## Schnellinstallation
