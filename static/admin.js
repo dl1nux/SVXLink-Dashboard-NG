@@ -33,6 +33,10 @@ async function req(url,opt={}){
  const run=()=>fetch(url,{...opt,credentials:"same-origin",headers:{...(opt.headers||{}),...(opt.body?{"Content-Type":"application/json"}:{})}});
  let r=await run();
  if(r.status===401){
+  if(r.headers.get("X-Admin-Session")==="revoked"){
+   window.location.replace("/");
+   throw Error("Du wurdest abgemeldet.");
+  }
   let d={};try{d=await r.clone().json()}catch{}
   const ok=await auth();if(!ok)throw Error("Anmeldung abgebrochen");
   r=await run();
@@ -43,6 +47,19 @@ async function req(url,opt={}){
  return d;
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+const adminLogoutButton=document.getElementById("admin-logout");
+if(adminLogoutButton)adminLogoutButton.onclick=async()=>{
+ adminLogoutButton.disabled=true;
+ try{
+  const response=await fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"});
+  if(!response.ok){let data={};try{data=await response.json()}catch{}throw Error(data.detail||"Abmeldung fehlgeschlagen");}
+  window.location.replace("/");
+ }catch(error){
+  alert(error.message);
+  adminLogoutButton.disabled=false;
+ }
+};
 
 let quickButtons=[];
 function renderQuickButtonsEditor(){
