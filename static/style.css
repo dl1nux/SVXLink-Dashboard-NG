@@ -530,3 +530,9 @@
 
 /* Admin: Systemaktions-Buttons einheitlich breit und zentriert. */
 #admin-actions button{width:217px;max-width:100%;text-align:center}
+
+
+/* Admin: browserbasierter Export/Import persönlicher Einstellungen. */
+.settings-transfer{margin-top:0}
+.settings-transfer .toolbar{gap:8px;margin:8px 0}
+.settings-transfer .notice{font-size:11px;line-height:1.45;overflow-wrap:anywhere}
