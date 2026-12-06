@@ -148,6 +148,21 @@ $("custom-list").onclick=async e=>{
  try{await req("/api/admin/talkgroups/custom/"+encodeURIComponent(b.dataset.delete),{method:"DELETE"});await load()}
  catch(err){alert(err.message)}
 };
+const dashboardRestartButton=$("dashboard-restart"),dashboardRestartStatus=$("dashboard-restart-status");
+if(dashboardRestartButton)dashboardRestartButton.onclick=async()=>{
+ if(!confirm("Dashboard-Dienst jetzt neu starten? Die Admin-Seite wird danach automatisch neu geladen."))return;
+ dashboardRestartButton.disabled=true;
+ if(dashboardRestartStatus)dashboardRestartStatus.textContent="Neustart wird vorbereitet …";
+ try{
+  const d=await req("/api/admin/restart-dashboard",{method:"POST",body:"{}"});
+  if(dashboardRestartStatus){dashboardRestartStatus.textContent=d.message||"Dashboard wird neu gestartet …";dashboardRestartStatus.className="notice success"}
+  setTimeout(()=>window.location.reload(),5000);
+ }catch(e){
+  if(dashboardRestartStatus){dashboardRestartStatus.textContent=e.message;dashboardRestartStatus.className="notice error"}
+  dashboardRestartButton.disabled=false;
+ }
+};
+
 document.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
  if(!confirm("Aktion wirklich ausführen?"))return;
  b.disabled=true;
