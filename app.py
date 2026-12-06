@@ -657,8 +657,7 @@ def status():
         "pty": {"path": str(pty_path) if pty_path else "", "source": pty_source},
         "summary": dashboard_summary(conf),
         "events": list(events)[:r.get("event_limit", 80)],
-        "heard": ([h for h in heard if str(h.get("tg", "")).strip() == current_tg]
-                  if current_tg and current_tg != "0" else list(heard))[:5000],
+        "heard": list(heard)[:5000],
         "talkgroups": {**official, **custom},
         "custom_talkgroups": sorted(custom.keys(), key=int),
         "talkgroup_sources": {"official_count": len(official), "custom_count": len(custom),
