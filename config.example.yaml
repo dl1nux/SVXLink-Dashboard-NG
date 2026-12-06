@@ -23,5 +23,6 @@ refresh:
   history_days: 3
 system_actions:
   restart_svxlink: true
+  restart_dashboard: true
   reboot: true
   shutdown: true
