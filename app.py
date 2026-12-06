@@ -483,7 +483,7 @@ def parse(line):
 
     # Track the active reflector talker until its matching stop event.
     talker_stop = re.search(
-        r"\bTalker\s+stop\s+on\s+TG\s*#\s*\d{1,8}\s*:\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
+        r"\bTalker\s+stop\s+on\s+TG\s*#\s*(\d{1,8})\s*:\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)",
         line, re.I,
     )
     # A single heard entry is created when a talker starts, never on talker stop.
@@ -499,7 +499,10 @@ def parse(line):
             "tg_name": tgs().get(tg, ""),
         })
     elif talker_stop:
-        if active_heard_station == talker_stop.group(1).upper():
+        stop_tg = talker_stop.group(1)
+        stop_callsign = talker_stop.group(2).upper()
+        if (active_heard_station == stop_callsign
+                and (not current_tg or current_tg == "0" or stop_tg == current_tg)):
             active_heard_station = ""
     else:
         # EchoLink-Verbindungs- und QSO-Statuszeilen sind keine Heard-Meldungen.
