@@ -137,7 +137,7 @@ sudo apache2ctl -S
 - Talkgroup-Verzeichnis mit Import der offiziellen Liste sowie separaten eigenen Talkgroups
 - Talkgroup-Auswahl, die den konfigurierten DTMF-Code sendet
 - Manuelle DTMF-Eingabe und im Adminbereich bearbeitbare Schnellwahltasten
-- Adminbereich mit Systemaktionen und kontrolliertem Dashboard-Update aus GitHub
+- Adminbereich mit Systemaktionen, kontrolliertem Dashboard-Update aus GitHub sowie Browser-Export und -Import eigener Einstellungen
 
 > Hinweis: SVXLink-Logmeldungen unterscheiden sich je nach Version und Modulen. Heard- und EchoLink-Erkennung sind generische Regeln und sollten mit dem tatsächlichen Logfile geprüft werden.
 
@@ -162,6 +162,14 @@ sudo apache2ctl -S
 Der Installer kann erneut ausgeführt werden. Er behält lokale YAML-Konfiguration, Zugangsdaten und Laufzeitdaten bei. Geänderte, vom Installer verwaltete Systemdateien werden vor dem Austausch gesichert. Ein vorhandenes Git-Arbeitsverzeichnis mit lokalen Änderungen wird nicht überschrieben; der Installer bricht in diesem Fall ab.
 
 Der Installer installiert das Repository nach /opt/svxlink-dashboard. Wird er aus einem bereits geklonten Repository gestartet, verwendet er dieses als lokale Quelle. Andernfalls klont er die offizielle main-Branch.
+
+### Eigene Einstellungen exportieren und importieren
+
+Im Adminbereich können die eigenen DTMF-Schnellwahltasten und eigenen Talkgroups gemeinsam als JSON-Datei exportiert und auf einem anderen Gerät wieder importiert werden. Der Download und die Dateiauswahl erfolgen direkt im Browser; SSH, FTP oder ein manueller Dateitransfer auf den Raspberry Pi sind dafür nicht erforderlich. Die exportierte Datei kann beispielsweise auf dem PC gespeichert und beim neuen Dashboard über „Einstellungen importieren“ ausgewählt werden.
+
+Der Import zeigt vor dem Speichern die Anzahl der enthaltenen Schnellwahltasten und Talkgroups und fragt nach einer Bestätigung. Er ersetzt anschließend die vorhandenen eigenen Schnellwahltasten und eigenen Talkgroups vollständig. Offizielle Talkgroups, Admin-Zugangsdaten, SVXLink-Konfiguration, Dashboard-Konfiguration und andere Laufzeitdaten werden nicht exportiert oder verändert. Die Importdatei wird auf Formatversion und Einträge geprüft; maximal 30 Schnellwahltasten und 1000 eigene Talkgroups sind zulässig.
+
+Die Exportdatei enthält persönliche DTMF-Codes und sollte entsprechend vertraulich aufbewahrt werden. Sie ist kein vollständiges System-Backup und enthält keine Zugangsdaten.
 
 ### Wichtige Pfade
 
