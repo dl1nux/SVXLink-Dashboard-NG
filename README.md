@@ -10,6 +10,23 @@ Ich habe versucht, die eigentlichen Funktionalitäten des Dashboards und auch da
 
 Das Dashboard ist für die Verwendung mit dem FM-Funknetz und im deutschen Sprachraum optimiert, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz. Eine Übersetzung in andere Sprachen ist derzeit nicht vorgesehen.
 
+## Screenshots
+
+Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
+
+| Übersicht | Talkgroups |
+|---|---|
+| ![Dashboard-Übersicht](docs/screenshots/01-uebersicht.png) | ![Talkgroup-Verzeichnis](docs/screenshots/02-talkgroups.png) |
+
+| DTMF | Administration |
+|---|---|
+| ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-administration.png) |
+
+| Administrator-Anmeldung |
+|---|
+| ![Administrator-Anmeldung](docs/screenshots/05-anmeldung.png) |
+
+
 ### Bekannte Funktionalitäten im Überblick
 
 - **Infobox:** Die Infobox links auf jeder Seite zeigt den aktuellen Status von SVXLink und enthält eine kleine DTMF-Box für individuelle DTMF-Kommandos.
@@ -56,10 +73,6 @@ Bei Installationsproblemen empfehle ich ChatGPT oder ClaudeCode zu nutzen, diese
 ## SVXLINK Dashboard von DL1NUX
 
 PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache stellt die Oberfläche als Reverse Proxy bereit.
-
-## Screenshots
-
-Die folgenden Bildschirmfotos zeigen beispielhaft die Oberfläche des Dashboards. Die Galerie wird ergänzt, sobald die Bilddateien im Repository unter `docs/screenshots/` abgelegt sind.
 
 ## Schnellinstallation
 
