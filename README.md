@@ -18,11 +18,11 @@ Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
 |---|---|
 | ![Dashboard-Übersicht](docs/screenshots/01-uebersicht.png) | ![Talkgroup-Verzeichnis](docs/screenshots/02-talkgroups.png) |
 
-| DTMF | Administration |
+| DTMF | Administrator-Anmeldung |
 |---|---|
 | ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-administration.png) |
 
-| Administrator-Anmeldung |
+| Administration |
 |---|
 | ![Administrator-Anmeldung](docs/screenshots/05-anmeldung.png) |
 
