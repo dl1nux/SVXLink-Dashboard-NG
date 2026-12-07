@@ -20,11 +20,11 @@ Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
 
 | DTMF | Administrator-Anmeldung |
 |---|---|
-| ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-administration.png) |
+| ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-anmeldung.png) |
 
 | Administration |
 |---|
-| ![Administrator-Anmeldung](docs/screenshots/05-anmeldung.png) |
+| ![Administrator-Anmeldung](docs/screenshots/05-administration.png) |
 
 
 ### Bekannte Funktionalitäten im Überblick
