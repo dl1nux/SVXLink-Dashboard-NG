@@ -18,13 +18,13 @@ Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
 |---|---|
 | ![Dashboard-Übersicht](docs/screenshots/01-uebersicht.png) | ![Talkgroup-Verzeichnis](docs/screenshots/02-talkgroups.png) |
 
-| DTMF | Administrator-Anmeldung |
+| DTMF | Administration |
 |---|---|
-| ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-anmeldung.png) |
+| ![DTMF-Eingabe](docs/screenshots/03-dtmf.png) | ![Administration](docs/screenshots/04-administration.png) |
 
-| Administration |
+| Administrator-Anmeldung |
 |---|
-| ![Administrator-Anmeldung](docs/screenshots/05-administration.png) |
+| ![Administrator-Anmeldung](docs/screenshots/05-anmeldung.png) |
 
 
 ### Bekannte Funktionalitäten im Überblick
@@ -72,7 +72,9 @@ Bei Installationsproblemen empfehle ich ChatGPT oder ClaudeCode zu nutzen, diese
 
 ## SVXLINK Dashboard von DL1NUX
 
-PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache stellt die Oberfläche als Reverse Proxy bereit.
+PHP-freies Dashboard für SVXLink auf Raspberry Pi OS. Die Oberfläche basiert auf HTML/CSS/JavaScript, das Backend auf Python/FastAPI. Apache2 wird als vorgeschalteter Webserver (Reverse Proxy) verwendet: Der Browser verbindet sich ohne Portangabe über HTTP auf Port 80 mit Apache. Apache leitet die Anfragen intern an Uvicorn/FastAPI auf `127.0.0.1:8765` weiter. Dadurch bleibt der Python-Dienst auf dem Netzwerkinterface nicht direkt erreichbar und benötigt keine Root-Rechte für Port 80.
+
+Apache2 liefert in dieser Architektur nicht die Dashboard-Anwendung aus und führt kein PHP aus. Die Anwendungslogik und API laufen vollständig in Python. PHP wird nicht benötigt. Apache übernimmt den öffentlichen HTTP-Endpunkt und kann bei Bedarf später auch HTTPS bereitstellen.
 
 ## Schnellinstallation
 
@@ -84,7 +86,9 @@ cd ~/SVXLink-Dashboard-NG
 sudo bash install.sh
 ~~~
 
-Der Installer installiert benötigte Pakete, richtet Dienstbenutzer und Verzeichnisse ein, erstellt die Python-Umgebung, fragt Admin-Zugangsdaten und Apache-Servernamen ab und installiert systemd-, Apache-, DTMF-PTY- und sudoers-Dateien.
+Der Installer installiert benötigte Pakete einschließlich Apache2, richtet Dienstbenutzer und Verzeichnisse ein, erstellt die Python-Umgebung, fragt Admin-Zugangsdaten und den Apache-Servernamen ab und installiert systemd-, Apache-, DTMF-PTY- und sudoers-Dateien.
+
+**Warum Apache2?** Apache lauscht auf Port 80 und ist der einzige aus dem LAN angesprochene Webserver. Er leitet die Anfragen als Reverse Proxy an den nur lokal erreichbaren Python-/Uvicorn-Dienst auf `127.0.0.1:8765` weiter. Deshalb kann das Dashboard im Browser einfach mit `http://RASPBERRY-PI-IP/` geöffnet werden. Uvicorn läuft weiterhin als unprivilegierter Benutzer `svxlink-dashboard`; Apache erhält weder Zugriff auf SVXLink-Dateien noch auf den DTMF-PTY. PHP ist nicht installiert und wird nicht verwendet. Nginx oder ein weiterer Proxy sind nicht erforderlich.
 
 - Admin-Benutzername: frei wählbar, Standard admin.
 - Admin-Passwort: mindestens 12 Zeichen; erlaubt sind Buchstaben, Ziffern und . _ ! @ # % + = : -
@@ -145,39 +149,39 @@ Die DTMF-PTY-Einrichtung ist ein eigener Schritt. Beachte dazu den Abschnitt **D
 
 ### DTMF einmalig aktivieren
 
-**Wichtig bei der Umstellung von einem älteren Dashboard:** Ein vorhandener Eintrag wie `DTMF_CTRL_PTY=/dev/shm/simplex_dtmf_ctrl` wird vom Installer absichtlich nicht überschrieben. Nach der Neuinstallation muss dieser alte Pfad im aktiven Logic-Abschnitt der SVXLink-Konfiguration manuell auf den neuen Pfad geändert werden. Andernfalls versucht das Dashboard weiterhin, den alten Link unter `/dev/shm` zu verwenden; Schreibfehler bzw. „Permission denied“ sind dann möglich. Nicht durch `chmod 777` oder Änderungen an den Rechten von `/dev/shm` beheben.
+Das Dashboard sendet DTMF über ein gemeinsames Pseudo-Terminal (PTY), das SVXLink bereitstellt. Der empfohlene Pfad lautet:
 
-Zuerst den vorhandenen Eintrag anzeigen:
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+**Bei einer Umstellung von einem älteren Dashboard:** Ein vorhandener Eintrag wie `DTMF_CTRL_PTY=/dev/shm/simplex_dtmf_ctrl` oder ein anderer alter PTY-Pfad wird vom Installer nicht automatisch in der originalen SVXLink-Konfiguration ersetzt. Prüfe deshalb zuerst den aktiven Eintrag:
 
 ~~~bash
 grep -n 'DTMF_CTRL_PTY' /etc/svxlink/svxlink.conf
 ~~~
 
-Der Eintrag im aktiven Logic-Abschnitt von `/etc/svxlink/svxlink.conf` muss lauten:
-
-~~~ini
-DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
-~~~
-
-
-
-~~~ini
-DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
-~~~
-
-Datei bearbeiten:
+Bearbeite die Datei:
 
 ~~~bash
 sudo nano /etc/svxlink/svxlink.conf
 ~~~
 
-Anschließend SVXLink neu starten (kurze Funkunterbrechung möglich):
+Ändere den Eintrag im tatsächlich verwendeten Logic-Abschnitt auf den neuen Pfad:
 
-~~~bash
-sudo systemctl restart svxlink
+~~~ini
+DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
 ~~~
 
-Bei einer **bereits installierten Dashboard-Version** zuerst die Repository-Dateien und die systemweiten PTY-Helfer aktualisieren:
+Prüfe außerdem die Dashboard-Einstellung:
+
+~~~bash
+grep -n 'control_pty' /etc/svxlink-dashboard/config.yaml
+~~~
+
+Empfohlen ist `control_pty: auto`. Damit liest das Dashboard den PTY-Pfad aus der SVXLink-Konfiguration. Wenn dort ein fester alter Pfad eingetragen ist, ändere ihn auf `auto` oder auf `/run/svxlink-dtmf/dtmf_ctrl`.
+
+**Systemdateien und PTY-Helfer aktualisieren:** Wenn eine bestehende Installation auf die aktuelle PTY-Einrichtung umgestellt wird, zuerst das Repository aktualisieren und den Installer erneut ausführen. Der Installer installiert bzw. aktualisiert die benötigten systemweiten PTY-Helfer und systemd-Dateien. Er überschreibt nicht die originale SVXLink-Konfiguration:
 
 ~~~bash
 cd /opt/svxlink-dashboard
@@ -186,51 +190,23 @@ git pull --ff-only origin main
 sudo bash install.sh
 ~~~
 
-Anschließend in /etc/svxlink/svxlink.conf im aktiven Logic-Abschnitt den bisherigen Eintrag
-
-~~~ini
-DTMF_CTRL_PTY=/run/svxlink-dtmf/simplex_dtmf_ctrl
-~~~
-
-durch den neuen neutralen Pfad ersetzen:
-
-~~~ini
-DTMF_CTRL_PTY=/run/svxlink-dtmf/dtmf_ctrl
-~~~
-
-Danach SVXLink neu starten:
-
-~~~bash
-sudo systemctl restart svxlink
-~~~
-
-Falls in /etc/svxlink-dashboard/config.yaml unter dtmf.control_pty statt auto ein fester alter Pfad eingetragen ist, diesen ebenfalls auf /run/svxlink-dtmf/dtmf_ctrl ändern oder wieder auto setzen. Bei auto übernimmt das Dashboard den Pfad aus DTMF_CTRL_PTY in der SVXLink-Konfiguration.
-
-Zur Kontrolle der Dashboard-Einstellung:
-
-~~~bash
-grep -n 'control_pty' /etc/svxlink-dashboard/config.yaml
-~~~
-
-Wenn dort ein fester alter Pfad wie `/dev/shm/simplex_dtmf_ctrl` steht, auf `auto` oder `/run/svxlink-dtmf/dtmf_ctrl` ändern. Danach den Dashboard-Dienst neu starten. Anschließend SVXLink neu starten, damit es den neuen PTY-Link anlegt:
+Danach SVXLink neu starten, damit es den neuen PTY-Link anlegt. Eine kurze Funkunterbrechung ist möglich:
 
 ~~~bash
 sudo systemctl restart svxlink
 sudo systemctl restart svxlink-dashboard
-sudo ls -l /run/svxlink-dtmf/dtmf_ctrl
+~~~
+
+Kontrolle:
+
+~~~bash
+sudo ls -lL /run/svxlink-dtmf/dtmf_ctrl
 sudo readlink -f /run/svxlink-dtmf/dtmf_ctrl
 ~~~
 
-Der Link sollte auf ein Gerät unter `/dev/pts/` zeigen. Wenn er fehlt oder DTMF weiterhin nicht funktioniert, die Diagnosebefehle im Abschnitt „Diagnose“ ausführen.
+Der Link muss auf ein Gerät unter `/dev/pts/` zeigen. Das eigentliche PTY-Gerät sollte typischerweise dem Benutzer `svxlink` gehören, die Gruppe `svxlink-pty` haben und Gruppen-Schreibrechte besitzen (zum Beispiel `crw-rw----`). Der Dashboard-Dienst ist Mitglied der Gruppe `svxlink-pty`; Apache erhält absichtlich keinen PTY-Zugriff.
 
-Der aktualisierte Cleanup-Helfer entfernt beim SVXLink-Start einen verbliebenen alten Link automatisch, sofern er wie erwartet auf ein PTY unter /dev/pts/ zeigt. Die übrigen PTY-Rechte und Gruppen bleiben unverändert. Kontrolle:
-
-~~~bash
-ls -l /run/svxlink-dtmf/dtmf_ctrl
-readlink -f /run/svxlink-dtmf/dtmf_ctrl
-~~~
-
-Der Installer prüft, ob der Dashboard-Benutzer die Standardpfade der SVXLink-Konfiguration und des Logverzeichnisses lesen kann. Falls nicht, müssen die Leserechte auf dem jeweiligen System gezielt eingerichtet werden. Apache bleibt www-data; Apache erhält keinen Zugriff auf die PTY.
+Wenn das Dashboard weiterhin keinen Schreibzugriff meldet oder DTMF nicht funktioniert, prüfe die Gruppen- und Prozessrechte im Abschnitt **„DTMF-PTY und Berechtigungen“** sowie die Diagnosebefehle weiter unten. Nicht mit `chmod 777` oder durch Änderungen an den Rechten von `/dev/shm` umgehen.
 
 ### Wenn nach der Installation noch das alte Dashboard erscheint
 
@@ -309,7 +285,7 @@ Nicht vorsorglich SVXLink neu starten oder `/etc/svxlink/svxlink.conf` ändern, 
 
 | Komponente | Einrichtung |
 |---|---|
-| Pakete | git, Python 3, venv/pip, Apache2 und sudo |
+| Pakete | git, Python 3, venv/pip, Apache2 (Reverse Proxy) und sudo |
 | Dienstkonto | svxlink-dashboard mit eigener Gruppe |
 | PTY-Gruppe | svxlink-pty; Apache/www-data wird nicht Mitglied |
 | Programm | /opt/svxlink-dashboard; Git-Repository gehört dem aufrufenden normalen Linux-Benutzer |
@@ -451,6 +427,7 @@ Die Übersichtsseite zeigt Diagnosehinweise zu nicht lesbarer Konfiguration, nic
 - Administrative Aktionen (SVXLink-Neustart, Pi-Neustart/Shutdown, Talkgroup-Import und -Verwaltung, Schnellwahltasten und Dashboard-Update) benötigen eine Admin-Anmeldung. Die Anmeldung verwendet ein signiertes HttpOnly-Cookie für 12 Stunden.
 - DTMF-Senden ist absichtlich ohne Anmeldung möglich. Jeder, der das Dashboard erreichen kann, kann DTMF-Sequenzen an SVXLink senden. Je nach SVXLink-Konfiguration können diese Steuerfunktionen auslösen.
 - Das Dashboard nur in einem vertrauenswürdigen LAN oder hinter geeigneter Zugriffskontrolle betreiben. Bei Zugriff über nicht vertrauenswürdige Netze HTTPS verwenden.
-- Apache bleibt www-data und dient ausschließlich als Reverse Proxy zu 127.0.0.1:8765.
+- Apache2 ist der vorgeschaltete Reverse Proxy auf Port 80 (optional später auch HTTPS). Er leitet ausschließlich an Uvicorn auf `127.0.0.1:8765` weiter. Der Python-Dienst bleibt an localhost gebunden und läuft als unprivilegierter Benutzer `svxlink-dashboard`.
+- Apache benötigt weder PHP noch Zugriff auf SVXLink-Konfiguration, Logdateien oder DTMF-PTY.
 - Die SVXLink-Konfiguration wird vom Dashboard nicht verändert.
 - Heard- und EchoLink-Erkennung hängen von den tatsächlichen SVXLink-Logmeldungen ab und müssen bei abweichenden Versionen/Modulen geprüft werden.
