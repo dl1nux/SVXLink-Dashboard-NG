@@ -211,5 +211,42 @@ if(updateButton)updateButton.onclick=async()=>{
  catch(e){if(updateStatus)updateStatus.textContent=e.message;updateButton.disabled=false}
 };
 refreshUpdateStatus().then(d=>{if(d&&["checking","updating","restarting"].includes(d.state))pollUpdate()});
+const systemUpdateButton=$("system-update-start"),systemUpdateOutputButton=$("system-update-output");
+const systemUpdateStatus=$("system-update-status"),systemUpdateDialog=$("system-update-dialog");
+const systemUpdateLog=$("system-update-log");
+let systemUpdatePoll=null;
+function showSystemUpdate(d){
+ if(!systemUpdateStatus)return;
+ const labels={idle:"Noch kein Systemupdate ausgeführt.",running:"🟡 Update läuft",success:"🟢 Update erfolgreich abgeschlossen",error:"🔴 Update mit Fehler abgebrochen",reboot_required:"🟠 Neustart erforderlich"};
+ systemUpdateStatus.textContent=labels[d.state]||d.message||"Status unbekannt";
+ systemUpdateStatus.className="notice "+(d.state==="error"?"error":d.state==="success"?"success":"");
+ if(systemUpdateButton)systemUpdateButton.disabled=d.state==="running";
+ if(systemUpdateLog&&typeof d.output==="string"){
+  const wasAtBottom=systemUpdateLog.scrollHeight-systemUpdateLog.scrollTop-systemUpdateLog.clientHeight<40;
+  systemUpdateLog.textContent=d.output||"Noch keine Ausgabe vorhanden.";
+  if(wasAtBottom)systemUpdateLog.scrollTop=systemUpdateLog.scrollHeight;
+ }
+}
+async function refreshSystemUpdate(){
+ try{const d=await req("/api/admin/system-update");showSystemUpdate(d);return d}
+ catch(e){if(systemUpdateStatus)systemUpdateStatus.textContent=e.message;return null}
+}
+async function pollSystemUpdate(){
+ const d=await refreshSystemUpdate();
+ if(d&&d.state==="running")systemUpdatePoll=setTimeout(pollSystemUpdate,2000);
+}
+if(systemUpdateButton)systemUpdateButton.onclick=async()=>{
+ if(!confirm("Systempakete jetzt mit apt update und apt upgrade aktualisieren? Das kann einige Minuten dauern. SVXLink- und andere Systempakete können dabei ebenfalls aktualisiert werden."))return;
+ systemUpdateButton.disabled=true;
+ try{await req("/api/admin/system-update",{method:"POST",body:"{}"});if(systemUpdatePoll)clearTimeout(systemUpdatePoll);pollSystemUpdate()}
+ catch(e){if(systemUpdateStatus)systemUpdateStatus.textContent=e.message;systemUpdateButton.disabled=false}
+};
+if(systemUpdateOutputButton)systemUpdateOutputButton.onclick=async()=>{
+ await refreshSystemUpdate();
+ if(systemUpdateDialog&&typeof systemUpdateDialog.showModal==="function")systemUpdateDialog.showModal();
+};
+const systemUpdateClose=$("system-update-close");
+if(systemUpdateClose)systemUpdateClose.onclick=()=>systemUpdateDialog.close();
+refreshSystemUpdate().then(d=>{if(d&&d.state==="running")pollSystemUpdate()});
 load();
 loadQuickButtons();

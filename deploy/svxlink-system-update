@@ -1,0 +1,60 @@
+#!/bin/bash
+# Root-owned, fixed-purpose system package updater.
+set -Eeuo pipefail
+STATE=/var/lib/svxlink-dashboard/system-update.json
+LOG=/var/lib/svxlink-dashboard/system-update.log
+GROUP=svxlink-dashboard
+write_state() {
+ python3 - "$STATE" "$1" "$2" <<'PY'
+import grp, json, os, sys, tempfile
+from datetime import datetime, timezone
+path, state, message = sys.argv[1:]
+data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).isoformat(timespec="seconds")}
+fd,tmp=tempfile.mkstemp(prefix=".system-update-",dir=os.path.dirname(path))
+try:
+ with os.fdopen(fd,"w",encoding="utf-8") as f:
+  json.dump(data,f,ensure_ascii=False);f.write("\\n");f.flush();os.fsync(f.fileno())
+ os.chmod(tmp,0o640);os.chown(tmp,0,grp.getgrnam("svxlink-dashboard").gr_gid);os.replace(tmp,path)
+except Exception:
+ try:os.unlink(tmp)
+ except OSError:pass
+ raise
+PY
+}
+fail() {
+ code=$?
+ trap - ERR
+ echo
+ echo "[FEHLER] Systemupdate abgebrochen (Exit-Code $code)."
+ write_state error "Update mit Fehler abgebrochen (Exit-Code $code)."
+ exit "$code"
+}
+exec 9>/run/lock/svxlink-system-update.lock
+flock -n 9 || exit 0
+install -o root -g "$GROUP" -m 0640 /dev/null "$LOG"
+: > "$LOG"
+chown root:"$GROUP" "$LOG"
+chmod 0640 "$LOG"
+exec > >(tee -a "$LOG") 2>&1
+trap fail ERR
+write_state running "Update läuft."
+export DEBIAN_FRONTEND=noninteractive
+echo "===== apt-get update ====="
+apt-get update
+echo
+echo "===== apt-get upgrade ====="
+apt-get -o Dpkg::Options::=--force-confold upgrade -y
+echo
+if [[ -e /var/run/reboot-required ]]; then
+ echo "===== Neustart erforderlich ====="
+ if [[ -f /var/run/reboot-required.pkgs ]]; then
+  echo "Betroffene Pakete:"
+  cat /var/run/reboot-required.pkgs
+ fi
+ write_state reboot_required "Neustart erforderlich."
+else
+ echo "===== Systemupdate erfolgreich abgeschlossen ====="
+ write_state success "Update erfolgreich abgeschlossen."
+fi
+trap - ERR
+logger -t svxlink-system-update -- "Systemupdate abgeschlossen: $(cat "$STATE")"

@@ -937,6 +937,55 @@ def admin_pty(_: str = Depends(require_admin)):
     }
 
 
+SYSTEM_UPDATE_STATUS = Path("/var/lib/svxlink-dashboard/system-update.json")
+SYSTEM_UPDATE_LOG = Path("/var/lib/svxlink-dashboard/system-update.log")
+SYSTEM_UPDATE_SCRIPT = Path("/usr/local/sbin/svxlink-system-update")
+
+
+@app.get("/api/admin/system-update")
+def system_update_status(_: str = Depends(require_admin)):
+    status = read_json(SYSTEM_UPDATE_STATUS, {"state": "idle", "message": "Noch kein Systemupdate ausgeführt."})
+    if not isinstance(status, dict):
+        status = {"state": "idle", "message": "Kein Systemupdate-Status verfügbar."}
+    try:
+        with SYSTEM_UPDATE_LOG.open("rb") as stream:
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            stream.seek(max(0, size - 100_000))
+            output = stream.read().decode("utf-8", errors="replace")
+            if size > 100_000:
+                output = "[Ältere Ausgabe ausgeblendet; angezeigt werden die letzten 100 KB.]\\n" + output
+    except OSError:
+        output = ""
+    return {**status, "output": output}
+
+
+@app.post("/api/admin/system-update")
+def start_system_update(_: str = Depends(require_admin)):
+    if not SYSTEM_UPDATE_SCRIPT.is_file():
+        raise HTTPException(503, "Systemupdate-Skript fehlt. Bitte Installation gemäß README aktualisieren.")
+    current = read_json(SYSTEM_UPDATE_STATUS, {})
+    if isinstance(current, dict) and current.get("state") == "running":
+        raise HTTPException(409, "Ein Systemupdate läuft bereits.")
+    write_json_atomic(SYSTEM_UPDATE_STATUS, {
+        "state": "running", "message": "Systemupdate wurde gestartet.",
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+    try:
+        launched = subprocess.run(
+            ["sudo", "-n", "/usr/bin/systemd-run", "--unit=svxlink-system-update",
+             "--collect", str(SYSTEM_UPDATE_SCRIPT)],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15, check=False,
+        )
+        if launched.returncode != 0:
+            detail = (launched.stderr or launched.stdout or f"Exit-Code {launched.returncode}").strip()
+            raise RuntimeError(detail)
+    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+        write_json_atomic(SYSTEM_UPDATE_STATUS, {"state": "error", "message": str(exc)})
+        raise HTTPException(503, f"Systemupdate konnte nicht gestartet werden: {exc}") from exc
+    return {"ok": True, "state": "running", "message": "Systemupdate wurde gestartet."}
+
+
 UPDATE_STATUS = Path("/var/lib/svxlink-dashboard/update-status.json")
 UPDATE_SCRIPT = Path("/usr/local/sbin/svxlink-dashboard-update")
 
