@@ -218,7 +218,9 @@ let systemUpdatePoll=null;
 function showSystemUpdate(d){
  if(!systemUpdateStatus)return;
  const labels={idle:"Noch kein Systemupdate ausgeführt.",running:"🟡 Update läuft",success:"🟢 Update erfolgreich abgeschlossen",error:"🔴 Update mit Fehler abgebrochen",reboot_required:"🟠 Neustart erforderlich"};
- systemUpdateStatus.textContent=labels[d.state]||d.message||"Status unbekannt";
+ let statusText=labels[d.state]||d.message||"Status unbekannt";
+ if(d.updated_at&&d.state!=="idle")statusText+=" · "+new Date(d.updated_at).toLocaleString();
+ systemUpdateStatus.textContent=statusText;
  systemUpdateStatus.className="notice "+(d.state==="error"?"error":d.state==="success"?"success":"");
  if(systemUpdateButton)systemUpdateButton.disabled=d.state==="running";
  if(systemUpdateLog&&typeof d.output==="string"){
