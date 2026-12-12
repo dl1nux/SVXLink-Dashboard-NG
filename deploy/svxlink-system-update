@@ -9,7 +9,7 @@ write_state() {
 import grp, json, os, sys, tempfile
 from datetime import datetime, timezone
 path, state, message = sys.argv[1:]
-data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).isoformat(timespec="seconds")}
+data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),"boot_id":open("/proc/sys/kernel/random/boot_id",encoding="ascii").read().strip()}
 fd,tmp=tempfile.mkstemp(prefix=".system-update-",dir=os.path.dirname(path))
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as f:
