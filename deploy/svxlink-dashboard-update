@@ -17,7 +17,7 @@ if new:data["current_commit"]=new
 fd,tmp=tempfile.mkstemp(prefix=".update-",dir=os.path.dirname(path))
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as f:
-  json.dump(data,f,ensure_ascii=False);f.write("\n");f.flush();os.fsync(f.fileno())
+  json.dump(data,f,ensure_ascii=False);f.write("\\n");f.flush();os.fsync(f.fileno())
  os.chmod(tmp,0o640)
  os.chown(tmp,-1,grp.getgrnam("svxlink-dashboard").gr_gid)
  os.replace(tmp,path)
@@ -54,8 +54,9 @@ NEW_REQ="$("${GIT[@]}" rev-parse "$TARGET:requirements.txt" 2>/dev/null || true)
 write_state updating "Neue Version wird heruntergeladen." "$BEFORE" "$TARGET"
 "${GIT[@]}" merge --ff-only "origin/$BRANCH" || fail "Fast-Forward-Update konnte nicht angewendet werden."
 AFTER="$("${GIT[@]}" rev-parse HEAD)"
-# Synchronize the fixed-purpose restart helper and its narrow sudoers rule.
+# Synchronize fixed-purpose root helpers and their narrow sudoers rule.
 install -o root -g root -m 0755 "$ROOT/deploy/svxlink-dashboard-restart" /usr/local/sbin/svxlink-dashboard-restart
+install -o root -g root -m 0755 "$ROOT/deploy/svxlink-system-update" /usr/local/sbin/svxlink-system-update
 SUDOERS_TMP="$(mktemp)"
 trap 'rm -f "$SUDOERS_TMP"' EXIT
 install -o root -g root -m 0440 "$ROOT/deploy/sudoers-svxlink-dashboard" "$SUDOERS_TMP"
