@@ -547,3 +547,9 @@
 
 /* External FM-Funknetz dashboard link in the main tab bar. */
 .nav a.funknetz-tab{background:#198754;color:#fff;border-right-color:#146c43;margin-left:auto}.nav a.funknetz-tab:hover{background:#157347;color:#fff}
+
+/* Admin logout sits below the navigation, aligned to the right; keep section
+   headings full-width blue bars inside their own boxes. */
+.admin-top-actions{display:flex;justify-content:flex-end;align-items:center;margin-top:-5px;margin-bottom:-2px}
+#admin-software>h2{display:block;width:100%}
+@media(max-width:600px){.admin-top-actions{margin-top:-3px;margin-bottom:0}}
