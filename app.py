@@ -954,7 +954,7 @@ def system_update_status(_: str = Depends(require_admin)):
             stream.seek(max(0, size - 100_000))
             output = stream.read().decode("utf-8", errors="replace")
             if size > 100_000:
-                output = "[Ältere Ausgabe ausgeblendet; angezeigt werden die letzten 100 KB.]\n" + output
+                output = "[Ältere Ausgabe ausgeblendet; angezeigt werden die letzten 100 KB.]\\n" + output
     except OSError:
         output = ""
     return {**status, "output": output}

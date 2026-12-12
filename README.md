@@ -329,7 +329,8 @@ Die Exportdatei enthält persönliche DTMF-Codes und sollte entsprechend vertrau
 | /etc/systemd/system/svxlink.service.d/dtmf-pty.conf | PTY-Hooks beim SVXLink-Start | Vorlage deploy/svxlink-dtmf-pty.conf; danach systemctl daemon-reload |
 | /usr/local/sbin/svxlink-dtmf-pty-* | PTY-Bereinigung und Rechtevergabe | Aus den gleichnamigen Vorlagen in deploy/ installieren |
 | /etc/sudoers.d/svxlink-dashboard | Freigaben für Systemaktionen und Dashboard-Update | Ausschließlich mit visudo bearbeiten und prüfen |
-| /usr/local/sbin/svxlink-dashboard-update | Root-eigenes Dashboard-Update-Skript | Vorlage deploy/svxlink-dashboard-update |\n| /usr/local/sbin/svxlink-system-update | Root-eigenes apt-Systemupdate-Skript | Vorlage deploy/svxlink-system-update |
+| /usr/local/sbin/svxlink-dashboard-update | Root-eigenes Dashboard-Update-Skript | Vorlage deploy/svxlink-dashboard-update |
+| /usr/local/sbin/svxlink-system-update | Root-eigenes apt-Systemupdate-Skript | Vorlage deploy/svxlink-system-update |
 
 ### Dashboard-Konfiguration
 
