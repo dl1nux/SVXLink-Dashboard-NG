@@ -34,6 +34,7 @@ Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
 - **Talkgroups:** Auf der Seite „Talkgroups“ befindet sich die Liste aller Talkgroups, die dem Dashboard bekannt sind.
 - **DTMF:** Auf der DTMF-Seite gibt es ein großes DTMF-Eingabepanel zum Aussenden individueller DTMF-Codes. Jeder Tastendruck sendet den DTMF-Ton sofort.
 - **Administration:** Auf der Adminseite stehen diverse administrative Einstellungen zur Verfügung. Dieser Bereich ist passwortgeschützt.
+- **FM-Funknetz:** Ein zusätzlicher grüner Tab öffnet das FM-Funknetz-Dashboard `https://dashboard.fm-funknetz.de/` in einem neuen Browser-Tab.
 
 ### Eingebaute Verbesserungen im neuen Dashboard
 
@@ -91,7 +92,7 @@ Der Installer installiert benötigte Pakete einschließlich Apache2, richtet Die
 **Warum Apache2?** Apache lauscht auf Port 80 und ist der einzige aus dem LAN angesprochene Webserver. Er leitet die Anfragen als Reverse Proxy an den nur lokal erreichbaren Python-/Uvicorn-Dienst auf `127.0.0.1:8765` weiter. Deshalb kann das Dashboard im Browser einfach mit `http://RASPBERRY-PI-IP/` geöffnet werden. Uvicorn läuft weiterhin als unprivilegierter Benutzer `svxlink-dashboard`; Apache erhält weder Zugriff auf SVXLink-Dateien noch auf den DTMF-PTY. PHP ist nicht installiert und wird nicht verwendet. Nginx oder ein weiterer Proxy sind nicht erforderlich.
 
 - Admin-Benutzername: frei wählbar, Standard admin.
-- Admin-Passwort: mindestens 12 Zeichen; erlaubt sind Buchstaben, Ziffern und . _ ! @ # % + = : -
+- Admin-Passwort: mindestens 8 Zeichen; erlaubt sind Buchstaben, Ziffern und . _ ! @ # % + = : -
 - Apache-ServerName: Hostname, lokale DNS-Adresse oder IP-Adresse, unter der das Dashboard aufgerufen wird. Wenn du es direkt über die IP öffnest, gib hier diese IP ein.
 - Der Installer deaktiviert keine anderen Apache-Sites. Wenn bereits ein anderes Dashboard unter `/var/www/html` läuft, kann deshalb weiterhin die alte Apache-Standardseite angezeigt werden. In diesem Fall die Apache-Site wie im Abschnitt **„Wenn nach der Installation noch das alte Dashboard erscheint“** prüfen; der Installer schaltet bestehende Sites absichtlich nicht automatisch ab.
 - Bestehende Konfigurationen und Zugangsdaten bleiben erhalten.
