@@ -265,12 +265,14 @@
 @media(max-width:760px){.admin-grid{grid-template-columns:1fr}}
 
 /* Fixed admin layout: explicit positions, independent of markup/order changes. */
-.admin-grid{grid-template-areas:"official actions" "custom pty"}
+.admin-grid{grid-template-areas:"software system" "official actions" "custom pty"}
+#admin-software{grid-area:software}
+#system-update-box{grid-area:system}
 #admin-official{grid-area:official}
 #admin-actions{grid-area:actions}
 #admin-custom{grid-area:custom}
 #admin-pty{grid-area:pty}
-@media(max-width:760px){.admin-grid{grid-template-areas:"official" "custom" "actions" "pty"}}
+@media(max-width:760px){.admin-grid{grid-template-areas:"software" "system" "official" "actions" "custom" "pty"}}
 
 /* Overview quick buttons: immediately below the heard panel, never pinned to page bottom. */
 @media(min-width:1001px){.content>.dtmf-footer{margin-top:0}}
