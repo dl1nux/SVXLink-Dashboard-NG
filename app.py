@@ -955,6 +955,31 @@ def system_update_status(_: str = Depends(require_admin)):
         status = {"state": "idle", "message": "Noch kein Systemupdate ausgeführt."}
     if not isinstance(status, dict):
         status = {"state": "idle", "message": "Kein Systemupdate-Status verfügbar."}
+    if status.get("state") == "reboot_required":
+        saved_boot_id = status.get("boot_id")
+        try:
+            current_boot_id = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+        except OSError:
+            current_boot_id = ""
+        rebooted = bool(saved_boot_id and current_boot_id and saved_boot_id != current_boot_id)
+        if not saved_boot_id and status.get("updated_at"):
+            try:
+                updated_at = datetime.fromisoformat(status["updated_at"])
+                boot_time = next(
+                    int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines()
+                    if line.startswith("btime ")
+                )
+                rebooted = boot_time > updated_at.timestamp()
+            except (OSError, ValueError, StopIteration, TypeError):
+                pass
+        if rebooted:
+            status = {
+                **status, "state": "rebooted",
+                "message": "Neustart nach dem Systemupdate durchgeführt.",
+                "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }
+            status.pop("boot_id", None)
+            write_json_atomic(SYSTEM_UPDATE_STATUS, status)
     try:
         with SYSTEM_UPDATE_LOG.open("rb") as stream:
             stream.seek(0, os.SEEK_END)
