@@ -397,7 +397,8 @@ def dashboard_summary(conf: dict[str, Any]) -> dict[str, Any]:
         for module in vals.get("MODULES", "").split(","):
             module = module.strip()
             if module and module not in modules:
-                modules.append(module)        default_tg = default_tg or vals.get("DEFAULT_TG", "")
+                modules.append(module)
+        default_tg = default_tg or vals.get("DEFAULT_TG", "")
         monitor_tg = monitor_tg or vals.get("MONITOR_TGS", vals.get("MONITOR_TG", ""))
     for name in sections:
         if name.upper().startswith("MODULE"):
@@ -796,7 +797,8 @@ def dtmf_page():
     return FileResponse(ROOT / "static" / "dtmf.html")
 
 
-@app.get("/admin")def admin_page():
+@app.get("/admin")
+def admin_page():
     return FileResponse(ROOT / "static" / "admin.html")
 
 
