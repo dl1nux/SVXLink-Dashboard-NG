@@ -15,6 +15,6 @@ ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/etc/svxlink
 ReadOnlyPaths=/var/log/svxlink
-ReadWritePaths=/var/lib/svxlink-dashboard
+ReadWritePaths=/var/lib/svxlink-dashboard /run/svxlink-dtmf
 [Install]
 WantedBy=multi-user.target
