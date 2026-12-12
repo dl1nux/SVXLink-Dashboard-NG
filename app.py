@@ -1133,7 +1133,7 @@ def action(action: str, _: str = Depends(require_admin)):
             opts.get("restart_dashboard", True),
             ["sudo", "-n", "/usr/local/sbin/svxlink-dashboard-restart"],
         ),
-        "reboot": (opts.get("reboot", True), ["sudo", "-n", "/sbin/reboot"]),
+        "reboot": (opts.get("reboot", True), ["sudo", "-n", "/bin/systemctl", "reboot"]),
         "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
     }
     if action not in cmds or not cmds[action][0]:
