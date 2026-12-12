@@ -128,6 +128,11 @@ backup_install "$APP/deploy/svxlink-dtmf-pty-permissions" /usr/local/sbin/svxlin
 backup_install "$APP/deploy/svxlink-dashboard-update" /usr/local/sbin/svxlink-dashboard-update 0755
 backup_install "$APP/deploy/svxlink-dashboard-restart" /usr/local/sbin/svxlink-dashboard-restart 0755
 backup_install "$APP/deploy/svxlink-system-update" /usr/local/sbin/svxlink-system-update 0755
+# Enforce the exact permissions even when an identical destination file already exists.
+install -o root -g root -m 0755 "$APP/deploy/svxlink-system-update" /usr/local/sbin/svxlink-system-update
+[[ -f /usr/local/sbin/svxlink-system-update && -x /usr/local/sbin/svxlink-system-update ]] || fail "Systemupdate-Skript konnte nicht korrekt nach /usr/local/sbin installiert werden."
+[[ "$(stat -c '%U:%G:%a' /usr/local/sbin/svxlink-system-update)" == "root:root:755" ]] || fail "Falsche Berechtigungen für /usr/local/sbin/svxlink-system-update."
+log "Systemupdate-Skript ist unter /usr/local/sbin/svxlink-system-update installiert."
 install -o root -g root -m 0440 "$APP/deploy/sudoers-svxlink-dashboard" "$TMP/sudoers"
 visudo -cf "$TMP/sudoers" >/dev/null || fail "sudoers-Vorlage fehlerhaft."
 backup_install "$TMP/sudoers" /etc/sudoers.d/svxlink-dashboard 0440
