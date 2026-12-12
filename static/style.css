@@ -542,3 +542,6 @@
 
 .heard-source-badge.radio{background:#e2f3e7;color:#185c32;border-color:#a9d4b5}
 .heard-source-badge.echolink{background:#dcecff;color:#164b82;border-color:#a9c9ed}
+
+/* External FM-Funknetz dashboard link in the main tab bar. */
+.nav a.funknetz-tab{background:#198754;color:#fff;border-right-color:#146c43;margin-left:auto}.nav a.funknetz-tab:hover{background:#157347;color:#fff}
