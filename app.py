@@ -44,6 +44,7 @@ runtime = {"repeater": "Status nicht erkannt", "reflector": "Status nicht erkann
 cursor = None
 log_status = {"ok": False, "message": "Log noch nicht geprüft"}
 state_lock = threading.RLock()
+poll_lock = threading.Lock()
 
 
 def config() -> dict[str, Any]:
@@ -751,35 +752,72 @@ def find_history_start(path: Path, days: int, log_format: str = "standard") -> i
     return 0
 
 def poll():
-    with state_lock:
+    # Nur ein Hintergrund-Leser gleichzeitig. Die Status-API wartet nicht auf diesen Lauf.
+    if not poll_lock.acquire(blocking=False):
+        return
+    try:
         global cursor, log_status, station_callsign
         try:
             app_config = config()
             log_format = str(app_config.get("svxlink", {}).get("log_format", "standard"))
-            station_callsign = str(read_conf().get("callsign", "")).strip()
+            callsign = str(read_conf().get("callsign", "")).strip()
+            with state_lock:
+                station_callsign = callsign
             p = logfile(app_config)
             if not p:
-                log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
+                with state_lock:
+                    log_status = {"ok": False, "message": "SVXLink-Logdatei nicht gefunden oder Log-Verzeichnis ist leer."}
                 return
             st = p.stat()
             ident = (str(p), st.st_ino)
             if not cursor or cursor[:2] != ident or st.st_size < cursor[2]:
+                with state_lock:
+                    log_status = {"ok": False, "loading": True, "message": "SVXLink-Verlauf wird eingelesen …"}
                 history_days = app_config.get("refresh", {}).get("history_days", 3)
                 try:
                     history_days = max(1, min(365, int(history_days)))
                 except (TypeError, ValueError):
                     history_days = 3
-                cursor = (*ident, find_history_start(p, history_days, log_format))
-            with p.open(errors="replace") as f:
-                f.seek(cursor[2])
-                for line in f:
-                    parse(line, log_format)
-                cursor = (*ident, f.tell())
-            log_status = {"ok": True, "message": f"Logdatei lesbar: {p}"}
+                start_offset = find_history_start(p, history_days, log_format)
+                with state_lock:
+                    # Alte Einträge gehören ggf. zu einer anderen/neu gestarteten Logdatei.
+                    events.clear()
+                    heard.clear()
+                    stations.clear()
+                    cursor = (*ident, start_offset)
+            with p.open(errors="replace") as stream:
+                stream.seek(cursor[2])
+                while True:
+                    batch = []
+                    batch_bytes = 0
+                    while len(batch) < 250 and batch_bytes < 128 * 1024:
+                        line = stream.readline()
+                        if not line:
+                            break
+                        batch.append(line)
+                        batch_bytes += len(line.encode("utf-8", errors="replace"))
+                    if not batch:
+                        break
+                    with state_lock:
+                        for line in batch:
+                            parse(line, log_format)
+                        cursor = (*ident, stream.tell())
+                    # Statusabfragen können zwischen den Batches Heard/Events ausliefern.
+            with state_lock:
+                log_status = {"ok": True, "loading": False, "message": f"Logdatei lesbar: {p}"}
         except PermissionError as exc:
-            log_status = {"ok": False, "message": str(exc)}
+            with state_lock:
+                log_status = {"ok": False, "loading": False, "message": str(exc)}
         except OSError as exc:
-            log_status = {"ok": False, "message": f"SVXLink-Log kann nicht gelesen werden: {exc}"}
+            with state_lock:
+                log_status = {"ok": False, "loading": False, "message": f"SVXLink-Log kann nicht gelesen werden: {exc}"}
+    finally:
+        poll_lock.release()
+
+
+def start_log_poll():
+    if not poll_lock.locked():
+        threading.Thread(target=poll, name="svxlink-log-reader", daemon=True).start()
 
 
 @app.get("/")
@@ -804,8 +842,8 @@ def admin_page():
 
 @app.get("/api/status")
 def status():
+    start_log_poll()
     with state_lock:
-        poll()
         c = config()
         r = c.get("refresh", {})
         conf = read_conf()
