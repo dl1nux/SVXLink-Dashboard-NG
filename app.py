@@ -397,8 +397,7 @@ def dashboard_summary(conf: dict[str, Any]) -> dict[str, Any]:
         for module in vals.get("MODULES", "").split(","):
             module = module.strip()
             if module and module not in modules:
-                modules.append(module)
-        default_tg = default_tg or vals.get("DEFAULT_TG", "")
+                modules.append(module)        default_tg = default_tg or vals.get("DEFAULT_TG", "")
         monitor_tg = monitor_tg or vals.get("MONITOR_TGS", vals.get("MONITOR_TG", ""))
     for name in sections:
         if name.upper().startswith("MODULE"):
@@ -797,8 +796,7 @@ def dtmf_page():
     return FileResponse(ROOT / "static" / "dtmf.html")
 
 
-@app.get("/admin")
-def admin_page():
+@app.get("/admin")def admin_page():
     return FileResponse(ROOT / "static" / "admin.html")
 
 
@@ -1134,7 +1132,7 @@ def action(action: str, _: str = Depends(require_admin)):
             ["sudo", "-n", "/usr/local/sbin/svxlink-dashboard-restart"],
         ),
         "reboot": (opts.get("reboot", True), ["sudo", "-n", "/bin/systemctl", "reboot"]),
-        "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
+        "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/bin/systemctl", "poweroff"]),
     }
     if action not in cmds or not cmds[action][0]:
         raise HTTPException(404, "Aktion nicht verfügbar")
