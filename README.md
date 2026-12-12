@@ -410,7 +410,7 @@ Der Adminbereich zeigt unabhängig vom optionalen Ausgabefenster einen der folge
 
 Die Funktion aktualisiert das Betriebssystem und installierte Debian-Pakete, nicht die Dashboard-Programmversion. Sie kann auch SVXLink-, Apache- oder Kernel-Pakete aktualisieren. Daher nur starten, wenn eine mögliche kurze Unterbrechung des Funk-/Dashboard-Betriebs vertretbar ist. Nach einem Update mit Neustart-Hinweis den Raspberry Pi zu einem geeigneten Zeitpunkt manuell neu starten.
 
-Der Installer installiert das fest definierte Skript nach `/usr/local/sbin/svxlink-system-update` und ergänzt die eng begrenzte sudoers-Freigabe. Bei bestehenden Installationen den Installer nach dem Repository-Update erneut ausführen, damit diese Systemdateien eingerichtet werden.
+Der Installer installiert das fest definierte Skript nach `/usr/local/sbin/svxlink-system-update` und ergänzt die eng begrenzte sudoers-Freigabe. Zusätzlich synchronisiert ab dieser Version auch der normale **Dashboard aktualisieren**-Button das Systemupdate-Skript und die zugehörige sudoers-Regel. Eine bestehende Installation muss dieses aktualisierte Dashboard-Update-Skript zunächst einmalig übernehmen: Dazu nach dem Dashboard-Update den Installer einmal erneut ausführen. Danach werden diese Hilfsdateien bei jedem normalen Dashboard-Update automatisch mit aktualisiert.
 
 ## Dashboard aktualisieren
 
