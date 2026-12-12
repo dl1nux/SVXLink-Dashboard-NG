@@ -1134,7 +1134,7 @@ def action(action: str, _: str = Depends(require_admin)):
             ["sudo", "-n", "/usr/local/sbin/svxlink-dashboard-restart"],
         ),
         "reboot": (opts.get("reboot", True), ["sudo", "-n", "/bin/systemctl", "reboot"]),
-        "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/sbin/shutdown", "-h", "now"]),
+        "shutdown": (opts.get("shutdown", True), ["sudo", "-n", "/bin/systemctl", "poweroff"]),
     }
     if action not in cmds or not cmds[action][0]:
         raise HTTPException(404, "Aktion nicht verfügbar")
