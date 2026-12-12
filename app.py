@@ -944,7 +944,15 @@ SYSTEM_UPDATE_SCRIPT = Path("/usr/local/sbin/svxlink-system-update")
 
 @app.get("/api/admin/system-update")
 def system_update_status(_: str = Depends(require_admin)):
-    status = read_json(SYSTEM_UPDATE_STATUS, {"state": "idle", "message": "Noch kein Systemupdate ausgeführt."})
+    # Ältere Versionen des Hilfsskripts haben den Text "\\n" statt eines
+    # echten Zeilenumbruchs angehängt. Diese Statusdateien trotzdem lesen.
+    try:
+        status_text = SYSTEM_UPDATE_STATUS.read_text(encoding="utf-8").strip()
+        if status_text.endswith("\\n"):
+            status_text = status_text[:-2]
+        status = json.loads(status_text)
+    except (OSError, ValueError, TypeError):
+        status = {"state": "idle", "message": "Noch kein Systemupdate ausgeführt."}
     if not isinstance(status, dict):
         status = {"state": "idle", "message": "Kein Systemupdate-Status verfügbar."}
     try:

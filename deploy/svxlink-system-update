@@ -13,7 +13,7 @@ data={"state":state,"message":message,"updated_at":datetime.now(timezone.utc).is
 fd,tmp=tempfile.mkstemp(prefix=".system-update-",dir=os.path.dirname(path))
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as f:
-  json.dump(data,f,ensure_ascii=False);f.write("\n");f.flush();os.fsync(f.fileno())
+  json.dump(data,f,ensure_ascii=False);f.write(chr(10));f.flush();os.fsync(f.fileno())
  os.chmod(tmp,0o640);os.chown(tmp,0,grp.getgrnam("svxlink-dashboard").gr_gid);os.replace(tmp,path)
 except Exception:
  try:os.unlink(tmp)
