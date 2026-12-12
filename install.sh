@@ -95,10 +95,10 @@ if [[ ! -e "$ETC/auth.env" ]]; then
  ADMIN_USER="${ADMIN_USER:-admin}"
  [[ "$ADMIN_USER" =~ ^[A-Za-z0-9_.-]{1,40}$ ]] || fail "Ungültiger Benutzername."
  while :; do
-  read -r -s -p "Admin-Passwort (mind. 12 Zeichen, Buchstaben/Ziffern und . _ ! @ # % + = : -): " PASS; echo
+  read -r -s -p "Admin-Passwort (mind. 8 Zeichen, Buchstaben/Ziffern und . _ ! @ # % + = : -): " PASS; echo
   read -r -s -p "Wiederholen: " PASS2; echo
   [[ "$PASS" == "$PASS2" ]] || { echo "Passwörter stimmen nicht überein."; continue; }
-  [[ "$PASS" =~ ^[A-Za-z0-9._!@#%+=:-]{12,}$ ]] || { echo "Passwortformat/Länge ungültig."; continue; }
+  [[ "$PASS" =~ ^[A-Za-z0-9._!@#%+=:-]{8,}$ ]] || { echo "Passwortformat/Länge ungültig."; continue; }
   break
  done
  install -o root -g "$SVC" -m 0640 /dev/null "$ETC/auth.env"
