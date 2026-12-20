@@ -2,13 +2,33 @@
 
 ## Hinweis des Autors zu diesem Repository
 
-Ziel bei der Erstellung dieses Dashboards war es, eine Alternative zu den bekannten Dashboards von SP2ONG, SP0DZ bzw. F5VMR zu entwickeln – mit schlankem Code und weniger Sicherheitsrisiken. Die bestehenden Boards basieren zumeist auf PHP, was in der heutigen Zeit anfällig sein kann. Siehe dazu auch die Bedrohungslage rund um „php2shell“.
+Warum noch ein Dashboard für SVXLINK? Es gibt doch schon welche!
 
-Außerdem waren die alten Dashboards programmiertechnisch stark überfrachtet und bestanden aus vielen ineinander verschachtelten PHP-Dateien. Einstellungsmöglichkeiten waren über zahlreiche Dateien verstreut und oft mehrfach vorhanden. Änderte man etwas, funktionierte es häufig nicht, weil man die Einstellung an der falschen Stelle vorgenommen hatte. Die Administration und Installation der alten Dashboards waren meist mühsam und gingen oft mit aufwendiger Fehlersuche einher.
+Ja, das stimmt. Aber keines erfüllte bisher meine persönlichen Anforderungen. Oft sind diese mit Funktionen überfrachtet, die man eh kaum nutzt. Das macht es unübersichtlich und führt auch oft zu Problemen, was Anwender frustrieren kann.
 
-Ich habe versucht, die eigentlichen Funktionalitäten des Dashboards und auch das gewohnte Aussehen zu erhalten, da ich und viele andere sich daran gewöhnt hatten. Das Dashboard wurde jedoch von Grund auf neu entwickelt. Es basiert nicht mehr auf PHP, sondern verwendet Python im Backend sowie HTML, CSS und JavaScript im Frontend.
+Was sollte ein Dashboard können?
 
-Das Dashboard ist für die Verwendung mit dem FM-Funknetz und im deutschen Sprachraum optimiert, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz. Eine Übersetzung in andere Sprachen ist derzeit nicht vorgesehen.
+- Es soll die Aktivität auf dem Hotspot/Relais nachvollziehen können
+- Es soll Aktionen wie TG-Wechsel oder andere DTMF-Kommandos einfach ermöglichen 
+- Es soll die jeweils aktuelle TG-Liste vom FM-Funknetz laden können, damit der Name der TG angezeigt werden kann
+- Eigene TGs sollen hinzugefügt werden können, welche unabhängig von der offiziellen Liste sind
+- Es soll vollständig ohne PHP laufen. PHP ist eine beliebte Web-Programmiersprache, aber dadurch auch anfällig für Sicherheitslücken.
+- Es soll einfach zu installieren und einzurichten sein
+
+Was soll es nicht können und ist auch nicht vorgesehen?
+
+- Editierien von Einstellungen im SVXLINK. Sicher und einfach geht das über SSH (svxlink.conf usw. editieren)
+- Ungefragt Aktionen oder updates durchführen.
+- Den Anwender überfordern
+
+Ich habe versucht, die ursprünglichen Funktionen des alten PHP Dashboards und auch das gewohnte Aussehen zu erhaltenDas Dashboard wurde jedoch von Grund auf neu entwickelt. Es basiert nicht mehr auf PHP, sondern verwendet Python im Backend sowie HTML, CSS und JavaScript im Frontend.
+
+Das Dashboard ist für die Verwendung mit dem FM-Funknetz und für den deutschen Sprachraum ausgelegt, funktioniert theoretisch aber auch mit anderen Reflektoren. Der Import von Talkgroups funktioniert derzeit nur mit dem FM-Funknetz. Auch ist eine Übersetzung in andere Sprachen derzeit nicht vorgesehen.
+
+Installation in Kürze (ausführlich siehe unten)
+- Repository von Githunb herunterladen
+- Installationsskript laufen lassen
+- Den Pfad für die DMTF-Kommandos in der svxlink.conf anpassen (DTMF_CTRL_PTY in der Simplex/Repeater-Logic)
 
 ## Screenshots
 
@@ -46,15 +66,15 @@ Die folgenden Bildschirmfotos zeigen die wichtigsten Bereiche des Dashboards.
   - EchoLink- und lokale Funk-Aussendungen werden nach Möglichkeit als getrennte Quellen („EchoLink“ bzw. „Funk“) angezeigt. Bei identischem Rufzeichen bleiben beide Quellen in der zusammengefassten Ansicht getrennt.
   - Die Erkennung der eigenen lokalen Aussendung erfolgt anhand des SVXLink-Sendezustands. Eine eindeutige Quellenerkennung ist nur möglich, soweit SVXLink entsprechende Logereignisse liefert.
   - Kann deutlich mehr Einträge anzeigen und ist scrollbar.
-  - Kann in zwei Varianten dargestellt werden:
+  - Kann in zwei Varianten dargestellt werden (Umschaltbar über die Schaltfläche „Alle Einträge“ bzw. „Zusammengefasst“
     - In der klassischen, zusammengefassten Ansicht wird jede Station nur einmal mit dem jeweils letzten Zeitstempel angezeigt.
     - In der chronologischen Ansicht wird jede Aktivität separat mit allen Zeitstempeln angezeigt.
-    - Die Ansichten lassen sich über die Schaltfläche „Alle Einträge“ bzw. „Zusammengefasst“ umschalten.
 - **Administration**
   - Dashboard-Aktualisierung direkt aus dem GitHub-Repository (alternativ auch über SSH möglich).
-  - Einlesen der Liste aller Talkgroups direkt vom FM-Funknetz-Server.
+  - Linux-System Aktualisierung durchführen (sudo apt update & sudo apt upgrade)
+  - Einlesen der offiziellen TG-Liste vom FM-Funknetz-Server.
   - Eigene Talkgroups hinzufügen, falls diese nicht in der offiziellen Liste enthalten sind. Diese bleiben auch nach einem Update der offiziellen Liste erhalten.
-  - Systemaktionen durchführen (SVXLink-Neustart sowie Neustart oder Herunterfahren des Raspberry Pi).
+  - Systemaktionen durchführen (SVXLink-Neustart, Reboot, Shutdown, Dashboard-Dienst neu starten)
   - Schnellwahltasten (Quick-Buttons) frei konfigurieren.
   - Eigene Einstellungen exportieren und importieren (eigene Talkgroups und Schnellwahltasten).
 
