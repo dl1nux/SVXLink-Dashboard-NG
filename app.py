@@ -544,7 +544,7 @@ def parse(line, log_format: str = "standard"):
             echo_info_stations[info_call] = info_name or info_call
             if info_row.group(1):
                 active_echo_station = info_call
-        elif not re.match(r"^EchoLink\\s+\\d", message, re.I):
+        elif not re.match(r"^EchoLink\s+\d", message, re.I):
             collecting_echo_info = False
 
     # ReflectorLogic uses "Selecting TG #123" and "Talker start on TG #123".
