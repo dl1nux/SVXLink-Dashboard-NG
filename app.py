@@ -34,6 +34,9 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 events = deque(maxlen=200)
 heard = deque(maxlen=5000)
 stations: dict[str, str] = {}
+echo_info_stations: dict[str, str] = {}
+echo_info_source = ""
+collecting_echo_info = False
 active_echo_station = ""
 active_echo_tx_station = ""
 active_rf_squelch = False
@@ -513,6 +516,7 @@ def configured_log_timestamp(line: str, log_format: str = "standard") -> datetim
 
 def parse(line, log_format: str = "standard"):
     global current_tg, active_echo_station, active_echo_tx_station, active_rf_squelch, active_heard_station
+    global echo_info_source, collecting_echo_info
     stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     parsed_stamp = configured_log_timestamp(line, log_format)
@@ -520,6 +524,28 @@ def parse(line, log_format: str = "standard"):
         stamp = parsed_stamp.strftime("%Y-%m-%d %H:%M:%S")
 
     up = line.upper()
+
+    # EchoLink-Konferenzlisten werden als mehrzeilige Info-Nachricht ausgegeben.
+    # Der Eintrag mit ">" kennzeichnet den aktuell sendenden Teilnehmer.
+    info_header = re.search(
+        r"EchoLink info message received from ([A-Z0-9-]{3,16})",
+        line, re.I,
+    )
+    if info_header:
+        echo_info_source = info_header.group(1).upper()
+        echo_info_stations.clear()
+        collecting_echo_info = True
+    elif collecting_echo_info:
+        message = re.split(r"svxlink\[\d+\]:\s*", line, maxsplit=1, flags=re.I)[-1]
+        info_row = re.match(r"^\s*(>)?\s*([A-Z0-9-]{3,16})\s{2,}(.+?)\s*$", message)
+        if info_row:
+            info_call = info_row.group(2).upper()
+            info_name = info_row.group(3).strip()
+            echo_info_stations[info_call] = info_name or info_call
+            if info_row.group(1):
+                active_echo_station = info_call
+        else:
+            collecting_echo_info = False
 
     # ReflectorLogic uses "Selecting TG #123" and "Talker start on TG #123".
     selected_tg = re.search(r"\bSelecting\s+TG\s*#\s*(\d{1,8})\b", line, re.I)
@@ -684,6 +710,10 @@ def parse(line, log_format: str = "standard"):
             stations.setdefault(callsign, callsign)
         else:
             stations.pop(callsign, None)
+            if callsign == echo_info_source:
+                echo_info_stations.clear()
+                echo_info_source = ""
+                collecting_echo_info = False
             if active_echo_station == callsign:
                 active_echo_station = ""
             if active_echo_tx_station == callsign:
@@ -713,7 +743,12 @@ def parse(line, log_format: str = "standard"):
         line, re.I,
     )
     if disconnected:
-        stations.pop(disconnected.group(1).upper(), None)
+        disconnected_call = disconnected.group(1).upper()
+        stations.pop(disconnected_call, None)
+        if disconnected_call == echo_info_source:
+            echo_info_stations.clear()
+            echo_info_source = ""
+            collecting_echo_info = False
 
 
 def log_timestamp(line: str, log_format: str = "standard") -> datetime | None:
@@ -784,6 +819,9 @@ def poll():
                     events.clear()
                     heard.clear()
                     stations.clear()
+                    echo_info_stations.clear()
+                    echo_info_source = ""
+                    collecting_echo_info = False
                     cursor = (*ident, start_offset)
             with p.open(errors="replace") as stream:
                 stream.seek(cursor[2])
@@ -878,8 +916,9 @@ def status():
             "current_tg": current_tg,
             "speaking_station": active_heard_station or (active_echo_station if runtime.get("repeater") == "TX" else ""),
             "speaking_sources": ([{"callsign": active_echo_tx_station, "source": "EchoLink"}] if active_echo_tx_station else []) + ([{"callsign": station_callsign.upper(), "source": "RF"}] if active_rf_squelch and station_callsign else []),
-            "echolink": {"connected": bool(stations), "active_station": active_echo_station, "stations": [
-                {"callsign": call, "name": name} for call, name in sorted(stations.items())
+            "echolink": {"connected": bool(stations or echo_info_stations), "active_station": active_echo_station, "stations": [
+                {"callsign": call, "name": name}
+                for call, name in sorted({**stations, **echo_info_stations}.items())
             ]},
             "system": sysinfo(), "dtmf": {**c.get("dtmf", {}), "quick_buttons": quick_buttons()},
             "service": c.get("svxlink", {}).get("service_name", "svxlink"),
